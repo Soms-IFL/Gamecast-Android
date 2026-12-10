@@ -5,6 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+Brings over the Gamecast server/site updates of December 2026 (careers, retired players, replay scrubbing, faster loading) that apply to the app.
+
+### Added
+- **Retired players:** a new Retired tab next to Teams lists everyone who has left the league (`GET /api/v1/players/former`), grouped by the
+  season they left, their last team or position, with a search box. Each row shows the career summary, the seasons played and the peak rating.
+- **Player careers:** the player sheet now has a Career section (from `career` on `GET /api/v1/players/{id}`): championships, how the player
+  joined (original roster, expansion or draft round and pick), career totals and one row per season with team, rating and key stats.
+  Retired players open with their career instead of an error. Servers without the update simply don't show the section, and the Retired tab
+  says the server needs updating.
+- **Replay scrubbing:** a slider under the field moves through a replay play by play, with a tick at each quarter and a dot in the scoring
+  team's colour at every score. There is a Previous play button next to Next play, and tapping a play in the play-by-play jumps back to it.
+  The scrubber is also in fullscreen (with the controls).
+
+### Performance
+- **Smaller logos:** logos are requested at 128 px (badges) or 256 px (large) from the server's resized copies instead of the full file
+  (a 380 KB logo becomes 30 KB), so a first launch downloads far less.
+- **Instant Home:** Home opens with what it showed last time and refreshes in the background (the live-game card always waits for fresh data).
+- The Games list refreshes every 10 s instead of 20 s, so live scores in it keep up with the game.
+
 ## [0.2.6-alpha] - 2026-12-10
 
 ### Fixed

@@ -63,6 +63,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /* ---------------------------------------------------------------- shared hero pieces */
@@ -331,6 +332,12 @@ fun HomeScreen() {
         var lists: Pair<List<Game>, List<Game>>? = null
         var listsAt = 0L
         var lastLive = false
+        // cold start: draw what Home showed last time straight away (no live hero: that must come from the server), then refresh below
+        if (state !is Load.Ok) try {
+            state = Load.Ok(withContext(cacheOnly) {
+                HomeData(Api.v1("status"), null, Api.v1("games", null, "status" to "scheduled", "limit" to 5).a("games").mapObjs { gameOf(it) }, recentFinals(4))
+            })
+        } catch (e: CancellationException) { throw e } catch (e: Throwable) { }
         while (true) {
             var live = false
             try {

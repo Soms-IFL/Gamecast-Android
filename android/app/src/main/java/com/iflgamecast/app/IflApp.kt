@@ -37,11 +37,19 @@ class IflApp : Application() {
 object Logos {
     private fun memKey(url: String, big: Boolean) = "$url@${if (big) "L" else "S"}"
 
-    fun request(ctx: Context, url: String, big: Boolean): ImageRequest =
-        ImageRequest.Builder(ctx).data(url).size(if (big) 256 else 112)
+    /**
+     * The server keeps resized copies of big logo files: `?w=128` / `?w=256` (a 380 KB PNG becomes 30 KB / 100 KB). SVGs ignore it.
+     * Small badges ask for 128 px, large ones (team header, viewer, celebrations) for 256 px.
+     */
+    fun sized(url: String, big: Boolean): String = url + (if ('?' in url) "&" else "?") + "w=" + (if (big) 256 else 128)
+
+    fun request(ctx: Context, url: String, big: Boolean): ImageRequest {
+        val src = sized(url, big)
+        return ImageRequest.Builder(ctx).data(src).size(if (big) 256 else 112)
             .memoryCacheKey(memKey(url, big))
-            .diskCacheKey("$url#${System.currentTimeMillis() / 604_800_000L}")   // re-downloaded about once a week
+            .diskCacheKey("$src#${System.currentTimeMillis() / 604_800_000L}")   // re-downloaded about once a week
             .build()
+    }
 
     /** True when the bitmap is already in memory (the badge can skip its placeholder). */
     fun isCached(ctx: Context, url: String, big: Boolean): Boolean =

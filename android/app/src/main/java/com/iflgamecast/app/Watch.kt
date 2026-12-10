@@ -9,6 +9,10 @@ import android.graphics.Typeface
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -225,6 +229,12 @@ private class VState(val sim: SimData, val g: Game, val live: Boolean, val rd: R
     fun playPause() { if (done) restart() else paused = !paused }
     fun restart() { vt.floatValue = 0f; paused = true }
     fun skipEnd() { vt.floatValue = sim.totalMs }
+    /** Jump to the moment after [k] plays have finished (0 = kickoff). Forward and backward both work: the picture is drawn from the playhead. */
+    fun seekToPlay(k: Int) { vt.floatValue = if (k <= 0) 0f else sim.events[(k - 1).coerceAtMost(n - 1)].endAct }
+
+    /** Back one play: to the start of the play in progress, or to the one before it if we're between plays. */
+    fun prev() { val i = idx.value; seekToPlay(if (begun.value >= 0) i else i - 1) }
+
     fun next() {
         val i = idx.value
         if (i >= n) return
@@ -318,7 +328,8 @@ private fun Viewer(g: Game, rd: ReplayData) {
             if (count == 0) item { Text("Plays appear here as they happen.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(count - from, key = { count - 1 - it }) { k ->
                 val ev = v.sim.events[count - 1 - k]
-                PlayItem(playFromEvent(ev, count - k), g)
+                // replays: tap a play to jump back to it
+                Box(if (v.live) Modifier else Modifier.clip(RoundedCornerShape(4.dp)).clickable { v.seekToPlay(count - 1 - k); v.paused = true }) { PlayItem(playFromEvent(ev, count - k), g) }
             }
         }
         if (size == WinSize.Expanded) {
@@ -405,7 +416,10 @@ private fun PlayText(v: VState) {
 private fun Controls(v: VState) {
     if (v.live) return
     val done = v.done
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Scrubber(v, onDark = false)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AppTonalButton(onClick = { v.prev() }, enabled = v.started.value, contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Filled.SkipPrevious, "Previous play", Modifier.size(18.dp)) }
         AppButton(onClick = { v.playPause() }, contentPadding = PaddingValues(horizontal = 16.dp)) {
             Icon(if (done) Icons.Filled.Replay else if (v.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
             Text(if (done) "Replay" else if (v.paused) (if (v.idx.value == 0 && !v.started.value) "Play" else "Resume") else "Pause")
@@ -417,6 +431,49 @@ private fun Controls(v: VState) {
         }
         TextButton(onClick = { v.skipEnd() }, enabled = !done) { Icon(Icons.Filled.FastForward, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Skip to end") }
         Text(v.etaText.value, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    }
+}
+
+/**
+ * Replay scrubber: one step per play, with a tick at the start of each quarter and a dot in the scoring team's colour at every score.
+ * Dragging moves the playhead play by play (the field redraws from it, forwards or backwards).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Scrubber(v: VState, onDark: Boolean, modifier: Modifier = Modifier) {
+    val n = v.n
+    if (v.live || n == 0) return
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val at = drag ?: v.idx.value.toFloat()
+    val c = MaterialTheme.colorScheme
+    val tickColor = if (onDark) Color.White.copy(alpha = 0.55f) else c.outline
+    // quarter starts and scoring plays, worked out once per game
+    val marks = remember(v.sim) {
+        val ev = v.sim.events
+        val quarters = (1 until ev.size).filter { ev[it].qtr != ev[it - 1].qtr }
+        val scores = ev.indices.filter { ev[it].scoring != null }.map { (it + 1) to (if (ev[it].scoring == 0) v.sim.home.c1 else v.sim.away.c1) }
+        quarters to scores
+    }
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(32.dp)) {
+            Canvas(Modifier.matchParentSize().padding(horizontal = 10.dp)) {
+                val y = size.height / 2f
+                for (k in marks.first) { val x = size.width * k / n; drawLine(tickColor, Offset(x, y - 9.dp.toPx()), Offset(x, y + 9.dp.toPx()), 1.5.dp.toPx()) }
+                for ((k, col) in marks.second) { val x = size.width * k / n; drawCircle(visibleColor(col), 3.5.dp.toPx(), Offset(x, y - 10.dp.toPx())) }
+            }
+            Slider(
+                value = at, valueRange = 0f..n.toFloat(), modifier = Modifier.fillMaxWidth(),
+                onValueChange = { drag = it; v.seekToPlay(Math.round(it)) },
+                onValueChangeFinished = { drag = null },
+                colors = if (onDark) SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.3f))
+                    else SliderDefaults.colors(),
+            )
+        }
+        Text(
+            "Play ${Math.round(at)} of $n", style = MaterialTheme.typography.labelSmall,
+            color = if (onDark) Color.White.copy(alpha = 0.75f) else c.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp),
+        )
     }
 }
 
@@ -505,10 +562,18 @@ private fun FullscreenViewer(v: VState) {
             AnimatedVisibility(controls, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.clip(CircleShape).background(HudBg)) { HudButton(Icons.Filled.FullscreenExit, "Exit fullscreen") { v.fs = false } }
             }
-            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // replay scrubber across the bottom while the controls are up
+            if (!v.live) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut()) {
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(HudBg).padding(horizontal = 6.dp)) {
+                    Scrubber(v, onDark = true, modifier = Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(); touch++ } } })
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PlayCaption(v, Modifier.weight(1f))
                 if (!v.live) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut()) {
                     Row(Modifier.clip(RoundedCornerShape(24.dp)).background(HudBg).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HudButton(Icons.Filled.SkipPrevious, "Previous play", enabled = v.started.value) { v.prev(); touch++ }
                         HudButton(if (v.done) Icons.Filled.Replay else if (v.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (v.paused) "Play" else "Pause") { v.playPause(); touch++ }
                         HudButton(Icons.Filled.SkipNext, "Next play", enabled = !v.done) { v.next(); touch++ }
                         TextButton(onClick = { v.speed = when (v.speed) { 1 -> 2; 2 -> 4; 4 -> 10; else -> 1 }; touch++ }, contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -517,6 +582,7 @@ private fun FullscreenViewer(v: VState) {
                         HudButton(Icons.Filled.FastForward, "Skip to end", enabled = !v.done) { v.skipEnd(); touch++ }
                     }
                 }
+            }
             }
         }
     }

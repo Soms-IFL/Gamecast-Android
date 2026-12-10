@@ -5,13 +5,13 @@ It talks to a Gamecast server (default `https://iflgamecast.colebolebole.xyz`, c
 
 ## Features
 
-- **Screens:** Home, Games, Game (summary / plays / box score), Standings (divisions, league, seeds, playoff odds), Teams, Team,
-  Leaders, player sheet, season picker (browse archived seasons), settings.
+- **Screens:** Home, Games, Game (summary / plays / box score), Standings (divisions, league, seeds, playoff odds), Teams, Retired players, Team,
+  Leaders, player sheet with career, season picker (browse archived seasons), settings.
 - **Live scores:** refreshed every few seconds by polling `/api/v1`; the live game shows on Home with win probability and latest plays.
 - **Game viewer:** watch the live broadcast in sync, or replay any finished game (including past seasons). The Gamecast game engine
   (`android/app/src/main/assets/sim/engine.js`, MIT, © Soms-IFL) runs inside an embedded QuickJS interpreter and the field, ball, routes,
   scoreboard, win probability and play-by-play are drawn natively on a Compose Canvas. Playback controls, speeds up to 10×,
-  fullscreen (landscape + immersive).
+  a play-by-play scrubber, fullscreen (landscape + immersive).
 - **Playoff odds:** each team's chance to make the playoffs, reach the IFL Bowl and win it, simulated from the engine's pre-game win
   model over the rest of the season (`assets/sim/glue.js`); the last result is cached on the phone.
 - **Game-start notifications:** one alarm per upcoming game (all games or just your team), restored after a reboot.

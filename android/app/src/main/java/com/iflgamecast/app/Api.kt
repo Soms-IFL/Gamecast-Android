@@ -89,8 +89,8 @@ object Api {
     }
 
     private fun persistable(path: String): Boolean =
-        path == "teams" || path == "standings" || path == "games" || path == "leaders" || path == "seasons" ||
-            path.startsWith("teams/") || path.startsWith("seasons/")
+        path == "status" || path == "teams" || path == "standings" || path == "games" || path == "leaders" || path == "seasons" ||
+            path.startsWith("teams/") || path.startsWith("seasons/") || path == "players/former"
 
     private fun parse(text: String): JSONObject = try { JSONObject(text) } catch (e: Exception) { throw ApiException(0, "Unexpected response from the server.") }
 

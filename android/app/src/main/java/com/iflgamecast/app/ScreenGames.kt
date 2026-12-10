@@ -78,7 +78,7 @@ import java.time.ZoneId
 fun GamesScreen() {
     val s = LocalSettings.current
     val nav = LocalNav.current
-    val loader = rememberLoad(s.season, s.base, pollMs = 20_000L, staleFirst = true) { Api.allGames(s.season) }
+    val loader = rememberLoad(s.season, s.base, pollMs = 10_000L, staleFirst = true) { Api.allGames(s.season) }   // 10 s: live scores in the list keep up
     var selected by rememberSaveable(s.season) { mutableStateOf<String?>(null) }
     var onlyFav by rememberSaveable { mutableStateOf(false) }
     LoadView(loader) { games ->

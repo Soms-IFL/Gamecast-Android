@@ -80,7 +80,10 @@ private val STAT_ORDER = STAT_LABEL.keys.toList()
 @Composable
 fun PlayerSheet(id: String, onDismiss: () -> Unit, onTeam: (String) -> Unit) {
     val s = LocalSettings.current
-    val loader = rememberLoad(id, s.season, s.base) { Api.v1("players/$id", s.season) }
+    val loader = rememberLoad(id, s.season, s.base) {
+        // a retired player isn't on an archived season's roster: fall back to their career
+        try { Api.v1("players/$id", s.season) } catch (e: ApiException) { if (e.code == 404 && s.season != null) Api.v1("players/$id") else throw e }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 24.dp)) {
             when (val st = loader.state.value) {
@@ -88,57 +91,71 @@ fun PlayerSheet(id: String, onDismiss: () -> Unit, onTeam: (String) -> Unit) {
                 is Load.Err -> Text(st.e.message ?: "Couldn't load this player", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(24.dp))
                 is Load.Ok -> {
                     val p = st.v
+                    // an active player has seasonStats and (on newer servers) a career; a retired / former player *is* a career
+                    val gone = !p.has("seasonStats") && p.has("bySeason")
+                    val career = if (gone) p else p.o("career")
                     val team = teamOf(p.obj("team"))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TeamBadge(team, 56.dp); Spacer(Modifier.width(16.dp))
                         Column {
                             Text(p.s("name"), style = MaterialTheme.typography.headlineSmall)
-                            Text("#${p.i("number")} · ${p.s("position")} · ${team.name}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val sub = if (gone) {
+                                val ret = p.o("retired")
+                                listOfNotNull(p.s("position"), if (ret != null) "Retired after Season ${ret.i("afterSeason")}" else "Left the league", team.name.ifEmpty { null }).joinToString(" · ")
+                            } else "#${p.i("number")} · ${p.s("position")} · ${team.name}"
+                            Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Spacer(Modifier.height(16.dp))
+                    val tiles = if (gone) listOf("PEAK OVR" to p.i("peakRating"), "SEASONS" to p.i("seasons"), "GAMES" to p.i("gamesPlayed"))
+                        else listOf("OVERALL" to p.i("rating"), "AGE" to p.i("age"), "YEARS PRO" to p.i("yearsPro"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((label, v) in listOf("OVERALL" to p.i("rating"), "AGE" to p.i("age"), "YEARS PRO" to p.i("yearsPro"))) {
+                        for ((label, v) in tiles) {
                             Column(Modifier.weight(1f).clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("$v", style = MaterialTheme.typography.headlineMedium); Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
-                    p.o("injury")?.let { inj ->
-                        Spacer(Modifier.height(12.dp))
-                        FilledCard(color = MaterialTheme.colorScheme.tertiaryContainer) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("Injured — ${inj.s("part")}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                                Text(if (inj.outForSeason()) "Out for the rest of the season" else "Out ${inj.i("gamesLeft")} more game${if (inj.i("gamesLeft") == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    if (!gone) {
+                        p.o("injury")?.let { inj ->
+                            Spacer(Modifier.height(12.dp))
+                            FilledCard(color = MaterialTheme.colorScheme.tertiaryContainer) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text("Injured — ${inj.s("part")}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                    Text(if (inj.outForSeason()) "Out for the rest of the season" else "Out ${inj.i("gamesLeft")} more game${if (inj.i("gamesLeft") == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                }
                             }
                         }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    SectionHeader("Season ${p.i("season")} stats")
-                    val stats = p.o("seasonStats")
-                    // games first, then in the order of STAT_LABEL (passing, rushing, receiving, defence, special teams)
-                    val keys = stats?.keyList()?.filter { (stats.optDouble(it, 0.0)) != 0.0 }?.sortedBy { STAT_ORDER.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }.orEmpty()
-                    Spacer(Modifier.height(8.dp))
-                    if (keys.isEmpty()) Text("No stats recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else FilledCard {
-                        Column(Modifier.padding(horizontal = 16.dp)) {
-                            keys.forEachIndexed { i, k ->
-                                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                                    Text(STAT_LABEL[k] ?: k, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("%,d".format(stats!!.optInt(k)), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(16.dp))
+                        SectionHeader("Season ${p.i("season")} stats")
+                        val stats = p.o("seasonStats")
+                        // games first, then in the order of STAT_LABEL (passing, rushing, receiving, defence, special teams)
+                        val keys = stats?.keyList()?.filter { (stats.optDouble(it, 0.0)) != 0.0 }?.sortedBy { STAT_ORDER.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }.orEmpty()
+                        Spacer(Modifier.height(8.dp))
+                        if (keys.isEmpty()) Text("No stats recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else FilledCard {
+                            Column(Modifier.padding(horizontal = 16.dp)) {
+                                keys.forEachIndexed { i, k ->
+                                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                                        Text(STAT_LABEL[k] ?: k, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("%,d".format(stats!!.optInt(k)), style = MaterialTheme.typography.titleSmall)
+                                    }
                                 }
                             }
                         }
                     }
+                    if (career != null && career.a("bySeason").length() > 0) {
+                        Spacer(Modifier.height(16.dp))
+                        CareerSection(career, onTeam)
+                    }
                     Spacer(Modifier.height(16.dp))
-                    AppButton(onClick = { onTeam(team.id) }, Modifier.fillMaxWidth()) { Text("Team page") }
+                    if (team.id.isNotEmpty()) AppButton(onClick = { onTeam(team.id) }, Modifier.fillMaxWidth()) { Text(if (gone) "Last team's page" else "Team page") }
                 }
             }
         }
     }
 }
-
 /* ---------------------------------------------------------------- season picker */
 
 @OptIn(ExperimentalMaterial3Api::class)

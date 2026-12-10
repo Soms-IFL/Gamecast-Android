@@ -242,6 +242,16 @@ fun <T> LoadViewInline(loader: Loader<T>, content: @Composable (T) -> Unit) {
 
 @Composable
 fun TeamsScreen() {
+    // current teams, and everyone who has left the league
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        EqualTabs(listOf("Teams", "Retired"), page) { page = it }
+        Box(Modifier.weight(1f)) { if (page == 0) TeamsList() else RetiredScreen() }
+    }
+}
+
+@Composable
+private fun TeamsList() {
     val s = LocalSettings.current
     val nav = LocalNav.current
     val loader = rememberLoad(s.season, s.base, staleFirst = true) { Api.v1("teams", s.season).a("teams").mapObjs { teamListingOf(it) } }
@@ -276,8 +286,8 @@ fun TeamsScreen() {
     }
 }
 
-private val POS_ORDER = listOf("QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P")
-private val POS_NAME = mapOf("QB" to "Quarterbacks", "RB" to "Running backs", "WR" to "Wide receivers", "TE" to "Tight ends", "OL" to "Offensive line", "DL" to "Defensive line", "LB" to "Linebackers", "CB" to "Cornerbacks", "S" to "Safeties", "K" to "Kickers", "P" to "Punters")
+internal val POS_ORDER = listOf("QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P")
+internal val POS_NAME = mapOf("QB" to "Quarterbacks", "RB" to "Running backs", "WR" to "Wide receivers", "TE" to "Tight ends", "OL" to "Offensive line", "DL" to "Defensive line", "LB" to "Linebackers", "CB" to "Cornerbacks", "S" to "Safeties", "K" to "Kickers", "P" to "Punters")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
