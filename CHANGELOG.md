@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.6-alpha] - 2026-12-10
+
 ### Fixed
 - **Live viewer stuck at kickoff:** watching a live game stayed on "Q1 15:00 · Waiting for the next play…" for the whole game. The viewer synced to
   the server's clock from a `now` field that `/api/state` no longer sends, read it as 0 and pinned the playhead at the start. It now takes the
@@ -120,7 +122,8 @@ First alpha of the native Android app (Kotlin, Jetpack Compose, Material 3).
 - The viewer reads game seeds from the server's `/api/state` and `/api/history` endpoints, which are not part of the stable `/api/v1` API.
 - The server address must be `https`.
 
-[Unreleased]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.5-alpha...HEAD
+[Unreleased]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.6-alpha...HEAD
+[0.2.6-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.5-alpha...v0.2.6-alpha
 [0.2.5-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.4-alpha...v0.2.5-alpha
 [0.2.4-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.3-alpha...v0.2.4-alpha
 [0.2.3-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.2-alpha...v0.2.3-alpha
