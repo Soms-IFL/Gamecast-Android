@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **Live viewer stuck at kickoff:** watching a live game stayed on "Q1 15:00 · Waiting for the next play…" for the whole game. The viewer synced to
+  the server's clock from a `now` field that `/api/state` no longer sends, read it as 0 and pinned the playhead at the start. It now takes the
+  server time from `/api/v1/status` (`nowMs`), only corrects the phone's clock when the two differ by more than a few seconds, and falls back
+  to the phone's clock if the server time can't be read.
+
 ## [0.2.5-alpha] - 2026-11-22
 
 ### Fixed

@@ -105,6 +105,31 @@ object OddsLoader {
 class ReplayData(val sim: SimData, val airStart: Long, val offset: Long)
 
 /**
+ * Server clock minus phone clock, used to line a live game up with the broadcast. Zero when the two agree to within a few seconds (or the
+ * server time can't be read), so a missing value can never push the playhead somewhere absurd.
+ */
+internal fun clockOffset(serverMs: Long?, localMs: Long): Long {
+    if (serverMs == null || serverMs <= 0L) return 0L
+    val off = serverMs - localMs
+    return if (kotlin.math.abs(off) < 3_000L) 0L else off
+}
+
+/**
+ * The server's time: /api/state used to carry it as "now", but no longer does; the stable /api/v1/status has "nowMs". (The viewer used to
+ * read a missing "now" as 0, which put the live playhead at the kickoff forever: "Q1 15:00 · Waiting for the next play…".)
+ */
+private suspend fun serverClockOffset(state: JSONObject): Long {
+    val local = System.currentTimeMillis()
+    val fromState = when (val n = state.opt("now")) {
+        is Number -> n.toLong()
+        is String -> runCatching { java.time.Instant.parse(n).toEpochMilli() }.getOrNull()
+        else -> null
+    }
+    val server = fromState ?: runCatching { Api.v1("status").let { if (it.hasValue("nowMs")) it.l("nowMs") else null } }.getOrNull()
+    return clockOffset(server, local)
+}
+
+/**
  * Everything the viewer needs for one game. The animation re-simulates the game from its seed; seeds live in the site's own data
  * endpoints (/api/state, /api/history/N), which the native app can read directly. Only games that have already started are allowed.
  */
@@ -113,7 +138,7 @@ suspend fun loadReplay(ctx: Context, g: Game, season: Int?): ReplayData {
     if (season == null) {
         val st = Api.internal("/api/state", if (g.isLive) 0L else 20_000L)
         val s = st.o("season") ?: throw ApiException(404, "No season data")
-        offset = st.l("now") - System.currentTimeMillis()
+        offset = serverClockOffset(st)
         data = s; games = s.a("games"); rosters = s.o("rosters")
     } else {
         val h = Api.internal("/api/history/$season", 600_000L)
