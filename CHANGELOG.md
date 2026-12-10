@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0-alpha] - 2026-12-10
+
 Brings over the Gamecast server/site updates of December 2026 (careers, retired players, replay scrubbing, faster loading) that apply to the app.
 
 ### Added
@@ -141,7 +143,8 @@ First alpha of the native Android app (Kotlin, Jetpack Compose, Material 3).
 - The viewer reads game seeds from the server's `/api/state` and `/api/history` endpoints, which are not part of the stable `/api/v1` API.
 - The server address must be `https`.
 
-[Unreleased]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.6-alpha...HEAD
+[Unreleased]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.3.0-alpha...HEAD
+[0.3.0-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.6-alpha...v0.3.0-alpha
 [0.2.6-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.5-alpha...v0.2.6-alpha
 [0.2.5-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.4-alpha...v0.2.5-alpha
 [0.2.4-alpha]: https://github.com/Soms-IFL/Gamecast-Android/compare/v0.2.3-alpha...v0.2.4-alpha
