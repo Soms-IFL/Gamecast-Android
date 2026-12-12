@@ -5,6 +5,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+Brings over the Gamecast updates of 10–11 December 2026 that apply to the app (the record book and saved replay videos), and reworks notifications.
+
+### Added
+- **Records:** a Records tab next to Leaders shows the league record book (`GET /api/v1/records`): longest plays, best player and team games,
+  longest drives, single-season marks, win/loss streaks and titles, and career totals, each top 10 with ties shared. Switch between all-time
+  and any season. Tapping a record opens its game (from any season); a record about one play has a Watch button that starts the replay just
+  before that play.
+- **Replay videos:** when the server has a saved replay video for a finished game (`video` on `GET /api/v1/games/{id}`), the game page shows
+  a card with its quality, length and size, and Play (streams in your video player) and Download buttons.
+- **Choose which teams' games you hear about:** notifications can cover all games or just the teams you tick (any number, not only your
+  favourite). A "My team" shortcut adds your favourite.
+- **Scores in notifications:** a live-score notification that updates in place every ~45 seconds with the score, quarter and clock
+  ("ARG 14 – 7 MON · Q2 4:12 · Silvers lead Monarchs by 7"), and a final-score notification when the game ends. Choose whose scores to
+  show: every game you follow, or one team only (written from that team's side: "Silvers lead by 3"). Kickoff, live score and final score
+  can each be switched off, and "Send a test" shows a sample of each.
+- Notification taps open the game; a Watch / Replay button on the notification opens the viewer.
+
+- **Updates from inside the app:** Settings has an App updates section that checks this repository's GitHub releases (when the app opens, at
+  most every 6 hours, or when you tap Check for updates). A newer version shows a banner under the header and a card with its release notes;
+  Download update fetches the APK, checks its SHA-256 against the release's published checksum, and Install hands it to Android's installer
+  (the first time, Android asks you to allow this app to install updates). Options: check when the app opens, include pre-releases (every
+  release so far is an alpha). Downloads are only accepted from this repository's releases.
+
+### Changed
+- Notifications are smarter: one notification per game that evolves from kickoff to live score to final result instead of separate alerts;
+  live updates are skipped while the app is open (it already shows them); a game that is already on air when you turn alerts on is picked up;
+  moved games are re-timed and finished games stay quiet; old alarms are restored after a reboot, including score tracking for a game in
+  progress. Settings from the old "my team only" switch carry over.
+- Game and viewer routes can carry a season and a starting play, so records and notifications always open the right game.
+
 ## [0.3.0-alpha] - 2026-12-10
 
 Brings over the Gamecast server/site updates of December 2026 (careers, retired players, replay scrubbing, faster loading) that apply to the app.

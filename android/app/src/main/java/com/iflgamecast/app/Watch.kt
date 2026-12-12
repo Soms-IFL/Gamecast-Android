@@ -137,13 +137,14 @@ private class NotYet(val game: Game) : WatchState
 private class Ready(val game: Game, val data: ReplayData) : WatchState
 
 @Composable
-fun WatchScreen(id: String) {
+fun WatchScreen(id: String, seasonArg: Int = -1, startPlay: Int = -1) {
     val s = LocalSettings.current
     val ctx = LocalContext.current.applicationContext
-    val loader = rememberLoad(id, s.season, s.base) {
-        val g = gameOf(Api.v1("games/$id", s.season).getJSONObject("game"))
+    val season = effectiveSeason(seasonArg, s.season)
+    val loader = rememberLoad(id, season, s.base) {
+        val g = gameOf(Api.v1("games/$id", season).getJSONObject("game"))
         // The public API is the spoiler gate: only games that have started can be watched.
-        if (g.isScheduled) NotYet(g) as WatchState else Ready(g, loadReplay(ctx, g, s.season))
+        if (g.isScheduled) NotYet(g) as WatchState else Ready(g, loadReplay(ctx, g, season))
     }
     val st = loader.state.value
     SetTitle(if (st is Load.Ok) st.v.let { w -> (if (w is Ready) w.game else (w as NotYet).game).let { "${it.away.abbr} @ ${it.home.abbr}" } } else "Watch")
@@ -164,7 +165,7 @@ fun WatchScreen(id: String) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                 )
             }
-            is Ready -> Viewer(w.game, w.data)
+            is Ready -> Viewer(w.game, w.data, startPlay)
         }
     }
 }
@@ -256,8 +257,8 @@ fun Context.findActivity(): Activity? {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Viewer(g: Game, rd: ReplayData) {
-    val v = remember(rd) { VState(rd.sim, g, g.isLive, rd) }
+private fun Viewer(g: Game, rd: ReplayData, startPlay: Int = -1) {
+    val v = remember(rd) { VState(rd.sim, g, g.isLive, rd).also { if (startPlay > 0 && !g.isLive) { it.seekToPlay(startPlay - 1); it.paused = false } } }   // from a record: start just before that play
     val chrome = LocalChrome.current
     val activity = LocalContext.current.findActivity()
 

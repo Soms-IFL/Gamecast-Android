@@ -103,6 +103,10 @@ class Nav(
     val game: (String) -> Unit,
     val team: (String) -> Unit,
     val watch: (String) -> Unit,
+    /** A game of a specific season (records link to games of any season): game id, season. */
+    val gameIn: (String, Int) -> Unit,
+    /** Replay of a game of a specific season starting just before play [play]: game id, season, play number. */
+    val watchAt: (String, Int, Int) -> Unit,
     val player: (String) -> Unit,
     val settings: () -> Unit,
     val toGames: () -> Unit,
@@ -112,26 +116,42 @@ class Nav(
 val LocalNav = staticCompositionLocalOf<Nav> { error("Nav not provided") }
 
 class MainActivity : ComponentActivity() {
-    private val pendingGame = mutableStateOf<String?>(null)
+    private val pendingRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        pendingGame.value = gameFromIntent(intent)
+        pendingRoute.value = routeFromIntent(intent)
         val settings = AppSettings.from(this)
-        setContent { IflRoot(settings, pendingGame.value) { pendingGame.value = null } }
+        setContent { IflRoot(settings, pendingRoute.value) { pendingRoute.value = null } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingGame.value = gameFromIntent(intent)
+        pendingRoute.value = routeFromIntent(intent)
     }
 
-    /** A tap on a game-start notification carries "#/game/<id>". */
-    private fun gameFromIntent(i: Intent?): String? =
-        i?.getStringExtra("route")?.let { Regex("#/game/([A-Za-z0-9_-]+)").matchEntire(it)?.groupValues?.get(1) }
+    // notification live-score updates are skipped while the app is on screen (it already shows them)
+    override fun onStart() { super.onStart(); GameAlarms.appVisible = true }
+    override fun onStop() { GameAlarms.appVisible = false; super.onStop() }
+
+    /** A tap on a game notification carries "#/game/<id>" (the game page) or "#/watch/<id>" (the viewer); both are about the current season. */
+    private fun routeFromIntent(i: Intent?): String? {
+        val m = Regex("#/(game|watch)/([A-Za-z0-9_-]+)").matchEntire(i?.getStringExtra("route") ?: return null) ?: return null
+        val (kind, id) = m.destructured
+        return if (kind == "watch") watchRoute(id, 0, -1) else gameRoute(id, 0)
+    }
 }
+
+// Routes carry optional overrides: season (-1 = whatever the app is browsing, 0 = the current season, N = season N) and, for the viewer, a play to start at (-1 = kickoff).
+const val GAME_ROUTE = "game/{id}?season={season}"
+const val WATCH_ROUTE = "watch/{id}?season={season}&play={play}"
+fun gameRoute(id: String, season: Int = -1) = "game/$id?season=$season"
+fun watchRoute(id: String, season: Int = -1, play: Int = -1) = "watch/$id?season=$season&play=$play"
+
+/** The season a screen should load: the route's override, else the one being browsed. */
+fun effectiveSeason(arg: Int, browsing: Int?): Int? = when { arg < 0 -> browsing; arg == 0 -> null; else -> arg }
 
 private class Dest(val route: String, val label: String, val icon: ImageVector, val iconOff: ImageVector)
 
@@ -166,7 +186,7 @@ private fun NavHostController.goTop(route: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IflRoot(settings: AppSettings, pendingGame: String?, onConsumed: () -> Unit) {
+fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit) {
     val ctx = LocalContext.current
     val chrome = remember { Chrome() }
     val seed = if (settings.favColor != 0) settings.favColor else DEFAULT_SEED
@@ -190,9 +210,11 @@ fun IflRoot(settings: AppSettings, pendingGame: String?, onConsumed: () -> Unit)
 
             val nav = remember(navController) {
                 Nav(
-                    game = { navController.navigate("game/$it") },
+                    game = { navController.navigate(gameRoute(it)) },
                     team = { navController.navigate("team/$it") },
-                    watch = { navController.navigate("watch/$it") },
+                    watch = { navController.navigate(watchRoute(it)) },
+                    gameIn = { id, season -> navController.navigate(gameRoute(id, season)) },
+                    watchAt = { id, season, play -> navController.navigate(watchRoute(id, season, play)) },
                     player = { playerId = it },
                     settings = { showSettings = true },
                     toGames = { navController.goTop("games") },
@@ -200,12 +222,19 @@ fun IflRoot(settings: AppSettings, pendingGame: String?, onConsumed: () -> Unit)
                 )
             }
 
-            LaunchedEffect(pendingGame) {
-                if (pendingGame != null) { navController.navigate("game/$pendingGame"); onConsumed() }
+            LaunchedEffect(pendingRoute) {
+                if (pendingRoute != null) { navController.navigate(pendingRoute); onConsumed() }
             }
             LaunchedEffect(settings.base) { delay(600); Prefetch.warm() }
+            // look for a newer release on GitHub (when the app opens, at most every 6 hours)
+            LaunchedEffect(settings.updateAuto, settings.updatePre) {
+                if (settings.updateAuto && System.currentTimeMillis() - settings.updateCheckedAt > 6 * 3600_000L) {
+                    delay(4000)
+                    Updater.check(ctx.applicationContext, settings.updatePre) { settings.markUpdateChecked(it) }
+                }
+            }
             // keep the game-start alarms in step with the schedule (cheap: one request, only when alerts are on)
-            LaunchedEffect(settings.notifyOn, settings.notifyTeamOnly, settings.favId, settings.base) {
+            LaunchedEffect(settings.notifyOn, settings.notifyMode, settings.notifyTeams, settings.notifyKickoff, settings.notifyLive, settings.notifyFinal, settings.scoreMode, settings.scoreTeam, settings.base) {
                 while (true) { Notify.sync(ctx.applicationContext, settings); delay(15 * 60_000L) }
             }
 
@@ -220,7 +249,7 @@ fun IflRoot(settings: AppSettings, pendingGame: String?, onConsumed: () -> Unit)
                         if (wide && !chrome.fullscreen) Row {
                           NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                             Image(painterResource(R.drawable.ifl_logo), "IFL", Modifier.padding(top = 8.dp, bottom = 8.dp).height(52.dp))
-                            val navRoute = when (route) { "game/{id}", "watch/{id}" -> "games"; "team/{id}" -> "teams"; else -> route }
+                            val navRoute = when { route == GAME_ROUTE || route == WATCH_ROUTE -> "games"; route == "team/{id}" -> "teams"; else -> route }
                             val itemColors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary,
                                 indicatorColor = Color.Transparent,
@@ -260,6 +289,7 @@ fun IflRoot(settings: AppSettings, pendingGame: String?, onConsumed: () -> Unit)
                                     ),
                                 )
                                 Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.primary))
+                                UpdateBanner(settings) { showSettings = true }
                                 }
                             },
                             bottomBar = {
@@ -289,9 +319,13 @@ fun IflRoot(settings: AppSettings, pendingGame: String?, onConsumed: () -> Unit)
                                 composable("standings") { StandingsScreen() }
                                 composable("teams") { TeamsScreen() }
                                 composable("leaders") { LeadersScreen() }
-                                composable("game/{id}", listOf(navArgument("id") { type = NavType.StringType })) { GameScreen(it.arguments?.getString("id") ?: "") }
+                                composable(GAME_ROUTE, listOf(navArgument("id") { type = NavType.StringType }, navArgument("season") { type = NavType.IntType; defaultValue = -1 })) {
+                                    GameScreen(it.arguments?.getString("id") ?: "", it.arguments?.getInt("season") ?: -1)
+                                }
                                 composable("team/{id}", listOf(navArgument("id") { type = NavType.StringType })) { TeamScreen(it.arguments?.getString("id") ?: "") }
-                                composable("watch/{id}", listOf(navArgument("id") { type = NavType.StringType })) { WatchScreen(it.arguments?.getString("id") ?: "") }
+                                composable(WATCH_ROUTE, listOf(navArgument("id") { type = NavType.StringType }, navArgument("season") { type = NavType.IntType; defaultValue = -1 }, navArgument("play") { type = NavType.IntType; defaultValue = -1 })) {
+                                    WatchScreen(it.arguments?.getString("id") ?: "", it.arguments?.getInt("season") ?: -1, it.arguments?.getInt("play") ?: -1)
+                                }
                             }
                                 }
                               }

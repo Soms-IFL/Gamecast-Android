@@ -13,6 +13,7 @@ class IflApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Api.init(this)
+        Updater.tidy(this)
         getSharedPreferences("ifl_settings", MODE_PRIVATE).getString("base", null)?.let { Api.base = it }
 
         // Team logos are PNG or SVG files served by the Gamecast server. They share the API's connection, are kept on disk

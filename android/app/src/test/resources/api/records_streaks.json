@@ -1,0 +1,200 @@
+{
+  "scope": "all-time",
+  "season": null,
+  "seasons": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "gamesAnalysed": 301,
+  "limit": 2,
+  "groups": [
+    {
+      "id": "streaks",
+      "label": "Teams over time",
+      "note": "Streaks and titles across every season (playoff games count).",
+      "allTimeOnly": true,
+      "categories": [
+        {
+          "key": "st_win",
+          "label": "Longest winning streak",
+          "unit": "games",
+          "direction": "high",
+          "entries": [
+            {
+              "rank": 1,
+              "tied": true,
+              "value": 6,
+              "team": {
+                "id": "GHB",
+                "abbr": "GHB",
+                "name": "Greene Hill Brawlers",
+                "colors": [
+                  "#b3202a",
+                  "#1b1b1b"
+                ],
+                "logo": "/logos/Greene%20Hill%20Brawlers.png"
+              },
+              "from": "S2 Week 2",
+              "to": "S2 Week 7",
+              "ongoing": false
+            },
+            {
+              "rank": 1,
+              "tied": true,
+              "value": 6,
+              "team": {
+                "id": "ARG",
+                "abbr": "ARG",
+                "name": "Argiroupolis Silvers",
+                "colors": [
+                  "#7d8794",
+                  "#1d3f8f"
+                ],
+                "logo": "/logos/Argiroupolis%20Silvers.svg"
+              },
+              "from": "S2 Week 5",
+              "to": "S2 Week 10",
+              "ongoing": false
+            }
+          ]
+        },
+        {
+          "key": "st_loss",
+          "label": "Longest losing streak",
+          "unit": "games",
+          "direction": "high",
+          "entries": [
+            {
+              "rank": 1,
+              "tied": false,
+              "value": 9,
+              "team": {
+                "id": "LAI",
+                "abbr": "LAI",
+                "name": "Laiyford Evergreens",
+                "colors": [
+                  "#1f6b3a",
+                  "#d9b23a"
+                ],
+                "logo": "/logos/Laiyford%20Evergreens.png"
+              },
+              "from": "S3 Week 7",
+              "to": "S4 Week 1",
+              "ongoing": false
+            },
+            {
+              "rank": 2,
+              "tied": false,
+              "value": 8,
+              "team": {
+                "id": "PAR",
+                "abbr": "PAR",
+                "name": "Parikia Poseidons",
+                "colors": [
+                  "#0f7c8c",
+                  "#0b2545"
+                ],
+                "logo": "/logos/Parikia%20Poseidons.svg"
+              },
+              "from": "S2 Week 3",
+              "to": "S2 Week 10",
+              "ongoing": false
+            }
+          ]
+        },
+        {
+          "key": "st_titles",
+          "label": "IFL Bowl championships",
+          "unit": "",
+          "direction": "high",
+          "entries": [
+            {
+              "rank": 1,
+              "tied": false,
+              "value": 2,
+              "team": {
+                "id": "ARG",
+                "abbr": "ARG",
+                "name": "Argiroupolis Silvers",
+                "colors": [
+                  "#7d8794",
+                  "#1d3f8f"
+                ],
+                "logo": "/logos/Argiroupolis%20Silvers.svg"
+              },
+              "seasons": [
+                1,
+                3
+              ]
+            },
+            {
+              "rank": 2,
+              "tied": false,
+              "value": 1,
+              "team": {
+                "id": "MON",
+                "abbr": "MON",
+                "name": "Montford Monarchs",
+                "colors": [
+                  "#7b1e3a",
+                  "#e0b84c"
+                ],
+                "logo": "/logos/Montford%20Monarchs.png"
+              },
+              "seasons": [
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "key": "st_finals",
+          "label": "IFL Bowl appearances",
+          "unit": "",
+          "direction": "high",
+          "entries": [
+            {
+              "rank": 1,
+              "tied": false,
+              "value": 2,
+              "team": {
+                "id": "ARG",
+                "abbr": "ARG",
+                "name": "Argiroupolis Silvers",
+                "colors": [
+                  "#7d8794",
+                  "#1d3f8f"
+                ],
+                "logo": "/logos/Argiroupolis%20Silvers.svg"
+              },
+              "seasons": [
+                1,
+                3
+              ]
+            },
+            {
+              "rank": 2,
+              "tied": false,
+              "value": 1,
+              "team": {
+                "id": "ASH",
+                "abbr": "ASH",
+                "name": "Ashford Smokers",
+                "colors": [
+                  "#3d3936",
+                  "#e2552b"
+                ],
+                "logo": "/logos/Ashford%20Smokers.png"
+              },
+              "seasons": [
+                1
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

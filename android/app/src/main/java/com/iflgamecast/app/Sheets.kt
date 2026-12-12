@@ -209,13 +209,15 @@ fun SettingsSheet(onDismiss: () -> Unit) {
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifOk = Notify.hasPermission(ctx)
-        if (granted && notifOk) { s.changeNotifyOn(true); scope.launch { Notify.sync(ctx.applicationContext, s) }; toast("Game-start alerts are on") }
+        if (granted && notifOk) { s.changeNotifyOn(true); scope.launch { Notify.sync(ctx.applicationContext, s) }; toast("Game alerts are on") }
         else toast("Notifications are blocked — allow them in Android settings")
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, shape = SheetShape, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("Settings", style = MaterialTheme.typography.titleLarge)
+
+            if (updatePending()) UpdateSection(s)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CaptionHeader("Appearance")
@@ -246,37 +248,20 @@ fun SettingsSheet(onDismiss: () -> Unit) {
                 CaptionHeader("Notifications")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Game-start alerts", style = MaterialTheme.typography.bodyLarge)
-                        Text("A notification when a game kicks off — even if the app is closed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Game alerts", style = MaterialTheme.typography.bodyLarge)
+                        Text("Kickoff alerts and scores for the games you pick, even when the app is closed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = s.notifyOn && notifOk, onCheckedChange = { on ->
-                        if (!on) { s.changeNotifyOn(false); scope.launch { Notify.sync(ctx.applicationContext, s) } }
-                        else if (Notify.hasPermission(ctx)) { s.changeNotifyOn(true); scope.launch { Notify.sync(ctx.applicationContext, s) }; toast("Game-start alerts are on") }
+                        if (!on) { s.changeNotifyOn(false) }
+                        else if (Notify.hasPermission(ctx)) { s.changeNotifyOn(true); scope.launch { Notify.sync(ctx.applicationContext, s) }; toast("Game alerts are on") }
                         else if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else toast("Notifications are turned off for this app in Android settings")
                     })
                 }
-                if (s.notifyOn && notifOk) {
-                    val modes = listOf(false to "All games", true to "My team only")
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        modes.forEachIndexed { i, (teamOnly, label) ->
-                            SegmentedButton(
-                                selected = s.notifyTeamOnly == teamOnly, onClick = { s.changeNotifyTeamOnly(teamOnly); scope.launch { Notify.sync(ctx.applicationContext, s) } },
-                                enabled = !teamOnly || s.favId != null, shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                            ) { Text(label) }
-                        }
-                    }
-                    if (s.favId == null) Text("Pick a team above to get alerts for just its games.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!GameAlarms.canExact(ctx)) FilledCard(color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Alerts may arrive a few minutes late. Allow exact alarms for on-time kickoff alerts.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = {
-                                if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)))
-                            }) { Text("Allow") }
-                        }
-                    }
-                }
+                if (s.notifyOn && notifOk) NotificationOptionsSection(s, (teams.state.value as? Load.Ok)?.v.orEmpty())
             }
+
+            if (!updatePending()) UpdateSection(s)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CaptionHeader("Server")

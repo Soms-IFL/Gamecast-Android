@@ -154,30 +154,6 @@ suspend fun loadReplay(ctx: Context, g: Game, season: Int?): ReplayData {
     return ReplayData(sim, gj.l("airStart"), offset)
 }
 
-/* ---------------------------------------------------------------- game-start notifications */
-
-object Notify {
-    fun hasPermission(ctx: Context): Boolean {
-        val runtime = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        return runtime && NotificationManagerCompat.from(ctx).areNotificationsEnabled()
-    }
-
-    /** Hands the upcoming schedule to the alarm scheduler (one alarm per game, restored after reboot). */
-    suspend fun sync(ctx: Context, s: AppSettings) {
-        try {
-            if (!s.notifyOn || !hasPermission(ctx)) { GameAlarms.cancelAll(ctx); return }
-            val now = System.currentTimeMillis()
-            val teamOnly = s.notifyTeamOnly && s.favId != null
-            val games = Api.allGames(null, "status" to "scheduled")
-                .filter { (it.startsAtMs ?: 0L) > now - 60_000 && (!teamOnly || it.home.id == s.favId || it.away.id == s.favId) }
-                .sortedBy { it.startsAtMs }.take(40)
-            val arr = JSONArray()
-            for (g in games) arr.put(JSONObject().put("id", g.id).put("ms", g.startsAtMs).put("label", "${g.away.abbr} @ ${g.home.abbr}"))
-            GameAlarms.apply(ctx, s.base, arr)
-        } catch (e: Exception) { /* offline: keep the alarms we already have */ }
-    }
-}
-
 /* ---------------------------------------------------------------- startup warm-up */
 
 object Prefetch {

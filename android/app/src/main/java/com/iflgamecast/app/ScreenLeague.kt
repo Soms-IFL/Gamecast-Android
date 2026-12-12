@@ -414,6 +414,16 @@ private fun TeamOddsInline(ctx: android.content.Context, id: String) {
 
 @Composable
 fun LeadersScreen() {
+    // season stat leaders, and the all-time record book
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        EqualTabs(listOf("Leaders", "Records"), page) { page = it }
+        Box(Modifier.weight(1f)) { if (page == 0) LeadersList() else RecordsScreen() }
+    }
+}
+
+@Composable
+private fun LeadersList() {
     val s = LocalSettings.current
     val nav = LocalNav.current
     val size = LocalWinSize.current

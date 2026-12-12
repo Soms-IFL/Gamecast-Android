@@ -6,7 +6,7 @@ It talks to a Gamecast server (default `https://iflgamecast.colebolebole.xyz`, c
 ## Features
 
 - **Screens:** Home, Games, Game (summary / plays / box score), Standings (divisions, league, seeds, playoff odds), Teams, Retired players, Team,
-  Leaders, player sheet with career, season picker (browse archived seasons), settings.
+  Leaders and Records, player sheet with career, season picker (browse archived seasons), settings.
 - **Live scores:** refreshed every few seconds by polling `/api/v1`; the live game shows on Home with win probability and latest plays.
 - **Game viewer:** watch the live broadcast in sync, or replay any finished game (including past seasons). The Gamecast game engine
   (`android/app/src/main/assets/sim/engine.js`, MIT, © Soms-IFL) runs inside an embedded QuickJS interpreter and the field, ball, routes,
@@ -14,10 +14,12 @@ It talks to a Gamecast server (default `https://iflgamecast.colebolebole.xyz`, c
   a play-by-play scrubber, fullscreen (landscape + immersive).
 - **Playoff odds:** each team's chance to make the playoffs, reach the IFL Bowl and win it, simulated from the engine's pre-game win
   model over the rest of the season (`assets/sim/glue.js`); the last result is cached on the phone.
-- **Game-start notifications:** one alarm per upcoming game (all games or just your team), restored after a reboot.
+- **Notifications:** pick all games or any set of teams; a kickoff alert, a live-score notification that updates in place while the game is on,
+  and a final-score notification, with scores for every followed game or just one team. Alarms are restored after a reboot.
 - **Look:** a sports-network style: dark header, scoreboard strip on Home, white cards, bold condensed type, one accent colour.
 - **My team:** pick a team and its colour becomes the app's accent; its games are highlighted and its title chances show on Home.
 - **Tablets and foldables:** navigation rail, two-pane Home / Game / Team / Viewer, grid layouts for Games, Standings and Leaders.
+- **Updates:** checks this repository's GitHub releases and can download (checksum-verified) and install a newer version from Settings.
 - **Speed:** requests run in parallel, responses are cached briefly, and other tabs and team logos are pre-loaded after launch.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.

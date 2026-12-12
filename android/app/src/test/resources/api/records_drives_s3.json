@@ -1,0 +1,436 @@
+{
+  "scope": "season 3",
+  "season": 3,
+  "seasons": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "gamesAnalysed": 301,
+  "limit": 2,
+  "groups": [
+    {
+      "id": "drives",
+      "label": "Drives",
+      "note": "The longest drives ever put together.",
+      "allTimeOnly": false,
+      "categories": [
+        {
+          "key": "d_yds",
+          "label": "Longest drive by yards",
+          "unit": "yards",
+          "direction": "high",
+          "entries": [
+            {
+              "rank": 1,
+              "tied": false,
+              "value": 102,
+              "team": {
+                "id": "NWT",
+                "abbr": "NWT",
+                "name": "Newtown Knights",
+                "colors": [
+                  "#141414",
+                  "#c9a227"
+                ],
+                "logo": "/logos/Newtown%20Knights.png"
+              },
+              "opponent": {
+                "id": "NSO",
+                "abbr": "NSO",
+                "name": "New Southington Skylines",
+                "colors": [
+                  "#1f2a5a",
+                  "#5bc0eb"
+                ],
+                "logo": "/logos/New%20Southington%20Skylines.png"
+              },
+              "game": {
+                "id": "W5G3",
+                "season": 3,
+                "label": "Week 5",
+                "home": {
+                  "id": "NWT",
+                  "abbr": "NWT",
+                  "name": "Newtown Knights",
+                  "colors": [
+                    "#141414",
+                    "#c9a227"
+                  ],
+                  "logo": "/logos/Newtown%20Knights.png"
+                },
+                "away": {
+                  "id": "NSO",
+                  "abbr": "NSO",
+                  "name": "New Southington Skylines",
+                  "colors": [
+                    "#1f2a5a",
+                    "#5bc0eb"
+                  ],
+                  "logo": "/logos/New%20Southington%20Skylines.png"
+                },
+                "score": {
+                  "home": 27,
+                  "away": 10
+                },
+                "overtime": false,
+                "url": "/api/v1/games/W5G3?season=3"
+              },
+              "drive": {
+                "quarter": 1,
+                "clock": "1:55",
+                "result": "Touchdown",
+                "from": "NWT 3",
+                "plays": 15,
+                "yards": 102,
+                "seconds": 415
+              }
+            },
+            {
+              "rank": 2,
+              "tied": false,
+              "value": 100,
+              "team": {
+                "id": "NWT",
+                "abbr": "NWT",
+                "name": "Newtown Knights",
+                "colors": [
+                  "#141414",
+                  "#c9a227"
+                ],
+                "logo": "/logos/Newtown%20Knights.png"
+              },
+              "opponent": {
+                "id": "DEN",
+                "abbr": "DEN",
+                "name": "Dennison Spears",
+                "colors": [
+                  "#5b2a86",
+                  "#c9c9d4"
+                ],
+                "logo": "/logos/Dennison%20Spears.png"
+              },
+              "game": {
+                "id": "W1G2",
+                "season": 3,
+                "label": "Week 1",
+                "home": {
+                  "id": "NWT",
+                  "abbr": "NWT",
+                  "name": "Newtown Knights",
+                  "colors": [
+                    "#141414",
+                    "#c9a227"
+                  ],
+                  "logo": "/logos/Newtown%20Knights.png"
+                },
+                "away": {
+                  "id": "DEN",
+                  "abbr": "DEN",
+                  "name": "Dennison Spears",
+                  "colors": [
+                    "#5b2a86",
+                    "#c9c9d4"
+                  ],
+                  "logo": "/logos/Dennison%20Spears.png"
+                },
+                "score": {
+                  "home": 29,
+                  "away": 15
+                },
+                "overtime": false,
+                "url": "/api/v1/games/W1G2?season=3"
+              },
+              "drive": {
+                "quarter": 2,
+                "clock": "10:55",
+                "result": "Touchdown",
+                "from": "NWT 10",
+                "plays": 13,
+                "yards": 100,
+                "seconds": 364
+              }
+            }
+          ]
+        },
+        {
+          "key": "d_plays",
+          "label": "Longest drive by plays",
+          "unit": "plays",
+          "direction": "high",
+          "entries": [
+            {
+              "rank": 1,
+              "tied": true,
+              "value": 18,
+              "team": {
+                "id": "NWT",
+                "abbr": "NWT",
+                "name": "Newtown Knights",
+                "colors": [
+                  "#141414",
+                  "#c9a227"
+                ],
+                "logo": "/logos/Newtown%20Knights.png"
+              },
+              "opponent": {
+                "id": "DEN",
+                "abbr": "DEN",
+                "name": "Dennison Spears",
+                "colors": [
+                  "#5b2a86",
+                  "#c9c9d4"
+                ],
+                "logo": "/logos/Dennison%20Spears.png"
+              },
+              "game": {
+                "id": "W1G2",
+                "season": 3,
+                "label": "Week 1",
+                "home": {
+                  "id": "NWT",
+                  "abbr": "NWT",
+                  "name": "Newtown Knights",
+                  "colors": [
+                    "#141414",
+                    "#c9a227"
+                  ],
+                  "logo": "/logos/Newtown%20Knights.png"
+                },
+                "away": {
+                  "id": "DEN",
+                  "abbr": "DEN",
+                  "name": "Dennison Spears",
+                  "colors": [
+                    "#5b2a86",
+                    "#c9c9d4"
+                  ],
+                  "logo": "/logos/Dennison%20Spears.png"
+                },
+                "score": {
+                  "home": 29,
+                  "away": 15
+                },
+                "overtime": false,
+                "url": "/api/v1/games/W1G2?season=3"
+              },
+              "drive": {
+                "quarter": 4,
+                "clock": "11:12",
+                "result": "Field Goal",
+                "from": "NWT 11",
+                "plays": 18,
+                "yards": 59,
+                "seconds": 538
+              }
+            },
+            {
+              "rank": 1,
+              "tied": true,
+              "value": 18,
+              "team": {
+                "id": "PAR",
+                "abbr": "PAR",
+                "name": "Parikia Poseidons",
+                "colors": [
+                  "#0f7c8c",
+                  "#0b2545"
+                ],
+                "logo": "/logos/Parikia%20Poseidons.svg"
+              },
+              "opponent": {
+                "id": "MIS",
+                "abbr": "MIS",
+                "name": "Miskauga Boulders",
+                "colors": [
+                  "#5f646c",
+                  "#e07b24"
+                ],
+                "logo": "/logos/Miskauga%20Boulders.svg"
+              },
+              "game": {
+                "id": "W4G1",
+                "season": 3,
+                "label": "Week 4",
+                "home": {
+                  "id": "PAR",
+                  "abbr": "PAR",
+                  "name": "Parikia Poseidons",
+                  "colors": [
+                    "#0f7c8c",
+                    "#0b2545"
+                  ],
+                  "logo": "/logos/Parikia%20Poseidons.svg"
+                },
+                "away": {
+                  "id": "MIS",
+                  "abbr": "MIS",
+                  "name": "Miskauga Boulders",
+                  "colors": [
+                    "#5f646c",
+                    "#e07b24"
+                  ],
+                  "logo": "/logos/Miskauga%20Boulders.svg"
+                },
+                "score": {
+                  "home": 21,
+                  "away": 31
+                },
+                "overtime": false,
+                "url": "/api/v1/games/W4G1?season=3"
+              },
+              "drive": {
+                "quarter": 3,
+                "clock": "13:54",
+                "result": "Touchdown",
+                "from": "PAR 22",
+                "plays": 18,
+                "yards": 78,
+                "seconds": 547
+              }
+            }
+          ]
+        },
+        {
+          "key": "d_top",
+          "label": "Longest drive by time",
+          "unit": "time",
+          "direction": "high",
+          "entries": [
+            {
+              "rank": 1,
+              "tied": false,
+              "value": 559,
+              "team": {
+                "id": "ARG",
+                "abbr": "ARG",
+                "name": "Argiroupolis Silvers",
+                "colors": [
+                  "#7d8794",
+                  "#1d3f8f"
+                ],
+                "logo": "/logos/Argiroupolis%20Silvers.svg"
+              },
+              "opponent": {
+                "id": "ASH",
+                "abbr": "ASH",
+                "name": "Ashford Smokers",
+                "colors": [
+                  "#3d3936",
+                  "#e2552b"
+                ],
+                "logo": "/logos/Ashford%20Smokers.png"
+              },
+              "game": {
+                "id": "W5G6",
+                "season": 3,
+                "label": "Week 5",
+                "home": {
+                  "id": "ARG",
+                  "abbr": "ARG",
+                  "name": "Argiroupolis Silvers",
+                  "colors": [
+                    "#7d8794",
+                    "#1d3f8f"
+                  ],
+                  "logo": "/logos/Argiroupolis%20Silvers.svg"
+                },
+                "away": {
+                  "id": "ASH",
+                  "abbr": "ASH",
+                  "name": "Ashford Smokers",
+                  "colors": [
+                    "#3d3936",
+                    "#e2552b"
+                  ],
+                  "logo": "/logos/Ashford%20Smokers.png"
+                },
+                "score": {
+                  "home": 44,
+                  "away": 37
+                },
+                "overtime": false,
+                "url": "/api/v1/games/W5G6?season=3"
+              },
+              "drive": {
+                "quarter": 3,
+                "clock": "7:05",
+                "result": "Touchdown",
+                "from": "ARG 10",
+                "plays": 15,
+                "yards": 62,
+                "seconds": 559
+              }
+            },
+            {
+              "rank": 2,
+              "tied": false,
+              "value": 547,
+              "team": {
+                "id": "PAR",
+                "abbr": "PAR",
+                "name": "Parikia Poseidons",
+                "colors": [
+                  "#0f7c8c",
+                  "#0b2545"
+                ],
+                "logo": "/logos/Parikia%20Poseidons.svg"
+              },
+              "opponent": {
+                "id": "MIS",
+                "abbr": "MIS",
+                "name": "Miskauga Boulders",
+                "colors": [
+                  "#5f646c",
+                  "#e07b24"
+                ],
+                "logo": "/logos/Miskauga%20Boulders.svg"
+              },
+              "game": {
+                "id": "W4G1",
+                "season": 3,
+                "label": "Week 4",
+                "home": {
+                  "id": "PAR",
+                  "abbr": "PAR",
+                  "name": "Parikia Poseidons",
+                  "colors": [
+                    "#0f7c8c",
+                    "#0b2545"
+                  ],
+                  "logo": "/logos/Parikia%20Poseidons.svg"
+                },
+                "away": {
+                  "id": "MIS",
+                  "abbr": "MIS",
+                  "name": "Miskauga Boulders",
+                  "colors": [
+                    "#5f646c",
+                    "#e07b24"
+                  ],
+                  "logo": "/logos/Miskauga%20Boulders.svg"
+                },
+                "score": {
+                  "home": 21,
+                  "away": 31
+                },
+                "overtime": false,
+                "url": "/api/v1/games/W4G1?season=3"
+              },
+              "drive": {
+                "quarter": 3,
+                "clock": "13:54",
+                "result": "Touchdown",
+                "from": "PAR 22",
+                "plays": 18,
+                "yards": 78,
+                "seconds": 547
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

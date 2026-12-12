@@ -85,11 +85,12 @@ object Api {
         path.startsWith("games/") -> 0L
         path.startsWith("players") -> 120_000L
         path.startsWith("seasons") -> 60_000L
+        path == "records" -> 120_000L           // big and slow-changing (it only moves when a game ends)
         else -> 30_000L                       // teams, standings, leaders
     }
 
     private fun persistable(path: String): Boolean =
-        path == "status" || path == "teams" || path == "standings" || path == "games" || path == "leaders" || path == "seasons" ||
+        path == "records" || path == "status" || path == "teams" || path == "standings" || path == "games" || path == "leaders" || path == "seasons" ||
             path.startsWith("teams/") || path.startsWith("seasons/") || path == "players/former"
 
     private fun parse(text: String): JSONObject = try { JSONObject(text) } catch (e: Exception) { throw ApiException(0, "Unexpected response from the server.") }

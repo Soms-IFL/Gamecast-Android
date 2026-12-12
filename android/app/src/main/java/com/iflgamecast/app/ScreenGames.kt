@@ -128,11 +128,12 @@ private class GameData(val game: Game, val detail: JSONObject, val plays: List<P
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GameScreen(id: String) {
+fun GameScreen(id: String, seasonArg: Int = -1) {
     val s = LocalSettings.current
+    val season = effectiveSeason(seasonArg, s.season)
     val nav = LocalNav.current
-    var state by remember(id, s.season, s.base) { mutableStateOf<Load<GameData>>(Load.Loading) }
-    var tick by remember(id, s.season) { mutableIntStateOf(0) }
+    var state by remember(id, season, s.base) { mutableStateOf<Load<GameData>>(Load.Loading) }
+    var tick by remember(id, season) { mutableIntStateOf(0) }
     var tab by rememberSaveable(id) { mutableIntStateOf(-1) }
     var playFilter by rememberSaveable { mutableIntStateOf(0) }
     var boxSide by rememberSaveable { mutableIntStateOf(0) }
@@ -140,17 +141,17 @@ fun GameScreen(id: String) {
     val size = LocalWinSize.current
     SetTitle(((state as? Load.Ok)?.v?.game)?.let { "${it.away.abbr} @ ${it.home.abbr}" } ?: "Game")
 
-    LaunchedEffect(id, s.season, s.base, tick) {
+    LaunchedEffect(id, season, s.base, tick) {
         val plays = ArrayList<Play>()
         var next = 0
         while (true) {
             var status = ""
             try {
-                val d = Api.v1("games/$id", s.season)
+                val d = Api.v1("games/$id", season)
                 val g = gameOf(d.getJSONObject("game"))
                 status = g.status
                 if (!g.isScheduled) {
-                    val r = Api.v1("games/$id/plays", s.season, "since" to next, "limit" to 1000)
+                    val r = Api.v1("games/$id/plays", season, "since" to next, "limit" to 1000)
                     for (p in r.a("plays").mapObjs { playOf(it) }) if (plays.none { it.n == p.n }) plays.add(p)
                     next = r.i("next", next)
                 }
@@ -275,6 +276,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.summaryItems(data: Ga
         if (g.isScheduled) FilledCard(color = MaterialTheme.colorScheme.secondaryContainer) {
             Text("Play-by-play and the box score appear as the game airs — nothing is revealed early.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
         }
+        d.o("video")?.let { VideoCard(it) }
         d.o("quarters")?.let { LineScore(g, it) }
         val scoring = data.plays.filter { it.scoringTeam != null }
         if (scoring.isNotEmpty()) {
