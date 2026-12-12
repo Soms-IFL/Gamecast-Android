@@ -134,23 +134,28 @@ private suspend fun serverClockOffset(state: JSONObject): Long {
  * endpoints (/api/state, /api/history/N), which the native app can read directly. Only games that have already started are allowed.
  */
 suspend fun loadReplay(ctx: Context, g: Game, season: Int?): ReplayData {
-    val data: JSONObject; val games: JSONArray; val rosters: JSONObject?; var offset = 0L
-    if (season == null) {
-        val st = Api.internal("/api/state", if (g.isLive) 0L else 20_000L)
-        val s = st.o("season") ?: throw ApiException(404, "No season data")
-        offset = serverClockOffset(st)
-        data = s; games = s.a("games"); rosters = s.o("rosters")
+    var offset = 0L
+    // The season in progress is in /api/state; only finished seasons are in /api/history/N. A link that names a season (a record, say) can
+    // point at the season in progress, so a name that history doesn't know is looked up in the current state before giving up.
+    val data: JSONObject = if (season != null) {
+        try {
+            Api.internal("/api/history/$season", 600_000L)
+        } catch (e: ApiException) {
+            if (e.code != 404) throw e
+            Api.internal("/api/state", 20_000L).o("season")?.takeIf { it.i("number") == season } ?: throw e
+        }
     } else {
-        val h = Api.internal("/api/history/$season", 600_000L)
-        data = h; games = h.a("games"); rosters = h.o("rosters")
+        val st = Api.internal("/api/state", if (g.isLive) 0L else 20_000L)
+        offset = serverClockOffset(st)
+        st.o("season") ?: throw ApiException(404, "No season data")
     }
+    val games: JSONArray = data.a("games"); val rosters: JSONObject? = data.o("rosters")
     var gj: JSONObject? = null
     for (n in 0 until games.length()) { val x = games.optJSONObject(n); if (x != null && x.s("gid").equals(g.id, true)) { gj = x; break } }
     gj ?: throw ApiException(404, "Game data not found")
     val args = JSONObject().put("home", gj.s("home")).put("away", gj.s("away")).put("seed", gj.s("seed")).put("gid", gj.s("gid"))
         .put("playoff", gj.b("playoff")).put("out", gj.a("out")).put("venue", gj.o("venue") ?: JSONObject.NULL).put("rosters", rosters ?: JSONObject.NULL)
     val sim = withContext(Dispatchers.Default) { parseSim(SimEngine.simulate(ctx, args)) }
-    if (data.length() < 0) throw ApiException(500, "unreachable")
     return ReplayData(sim, gj.l("airStart"), offset)
 }
 

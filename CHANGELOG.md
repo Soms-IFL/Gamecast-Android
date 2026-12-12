@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **"No such season" when watching a record from the current season:** the replay data of the season in progress lives in the server's
+  `/api/state`, not in `/api/history/N` (finished seasons only), and a record's link names its season explicitly. A season that history
+  doesn't know is now looked up in the current state, so records from the current season replay like any other.
+
 ## [0.4.0-alpha] - 2026-12-11
 
 Brings over the Gamecast updates of 10–11 December 2026 that apply to the app (the record book and saved replay videos), and reworks notifications.
