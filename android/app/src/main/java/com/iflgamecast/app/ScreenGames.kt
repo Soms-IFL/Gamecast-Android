@@ -176,7 +176,7 @@ fun GameScreen(id: String, seasonArg: Int = -1) {
                 // tablet: the game on the left, plays / box score on the right
                 Row(Modifier.fillMaxSize()) {
                     LazyColumn(Modifier.weight(0.42f).fillMaxHeight(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                        item { Box(Modifier.padding(start = 24.dp, top = 16.dp, end = 12.dp)) { GameBoard(data.detail, g) { nav.watch(g.id) } } }
+                        item { Box(Modifier.padding(start = 24.dp, top = 16.dp, end = 12.dp)) { GameBoard(data.detail, g) { nav.watchAt(g.id, seasonArg, -1) } } }
                         summaryItems(data, nav)
                     }
                     Column(Modifier.weight(0.58f).fillMaxHeight()) {
@@ -190,7 +190,7 @@ fun GameScreen(id: String, seasonArg: Int = -1) {
                     }
                 }
             } else CenteredContent(if (size == WinSize.Medium) 720.dp else 760.dp) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { Box(Modifier.padding(16.dp)) { GameBoard(data.detail, g) { nav.watch(g.id) } } }
+                item { Box(Modifier.padding(16.dp)) { GameBoard(data.detail, g) { nav.watchAt(g.id, seasonArg, -1) } } }
                 item { EqualTabs(listOf("Summary", "Plays", "Box score"), effTab, enabled = { it == 0 || !g.isScheduled }) { tab = it } }
                 when (effTab) {
                     0 -> summaryItems(data, nav)
