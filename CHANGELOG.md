@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.3-alpha] - 2026-12-11
+
+### Fixed
+- **Replaying a game from the Records tab played a different game:** game ids (W6G6…) repeat every season, and the Watch button on a game page
+  opened the replay without the page's season, so it played that id from the season being browsed. It now keeps the game's own season.
+
 ## [0.4.2-alpha] - 2026-12-11
 
 ### Fixed
