@@ -876,9 +876,14 @@ private fun ScoreCelebration(v: VState, ev: SimEvent, modifier: Modifier = Modif
         val logo = bandH * 0.9f
         val fontPx = with(LocalDensity.current) { (bandH * 0.36f).toSp() }
         // each half of the band must hold its text on one line: shrink long calls ("KICK RETURN TD") and long score lines to fit
-        val half = (maxWidth - logo).value / 2f - 14f
-        val fit = (half / (call.length * bandH.value * 0.36f * 0.56f)).coerceIn(0.4f, 1f)
-        val fitLine = (half / (line.length * bandH.value * 0.36f * 0.62f * 0.56f)).coerceIn(0.4f, 1f)
+        // (measured with the real font rather than estimated, so wide letters like W and O are never cut off)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = LocalDensity.current
+        val half = with(density) { ((maxWidth - logo) / 2f - 24.dp).toPx() }
+        val callStyle = MaterialTheme.typography.headlineMedium.copy(fontSize = fontPx, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
+        val lineStyle = MaterialTheme.typography.titleLarge.copy(fontSize = fontPx * 0.62f, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
+        val fit = remember(call, half, fontPx) { (half / measurer.measure(call, callStyle, maxLines = 1, softWrap = false).size.width.coerceAtLeast(1)).coerceIn(0.3f, 1f) }
+        val fitLine = remember(line, half, fontPx) { (half / measurer.measure(line, lineStyle, maxLines = 1, softWrap = false).size.width.coerceAtLeast(1)).coerceIn(0.3f, 1f) }
 
         // dim the field
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f * fadeOut(prog()) }.background(Color.Black))
@@ -904,7 +909,7 @@ private fun ScoreCelebration(v: VState, ev: SimEvent, modifier: Modifier = Modif
         Row(Modifier.align(Alignment.Center).fillMaxWidth().height(bandH), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(end = 10.dp), contentAlignment = Alignment.CenterEnd) {
                 Text(
-                    call, maxLines = 1, softWrap = false, color = onBand, style = MaterialTheme.typography.headlineMedium, fontSize = fontPx * fit,
+                    call, maxLines = 1, softWrap = false, color = onBand, style = callStyle, fontSize = fontPx * fit,
                     modifier = Modifier.graphicsLayer { val p = prog(); val s = easeOutCubic(segment(p, 0.08f, 0.30f)); translationX = -(1f - s) * 70.dp.toPx(); alpha = s * fadeOut(p) },
                 )
             }
@@ -923,7 +928,7 @@ private fun ScoreCelebration(v: VState, ev: SimEvent, modifier: Modifier = Modif
                     .graphicsLayer { val p = prog(); val s = easeOutCubic(segment(p, 0.12f, 0.34f)); translationX = (1f - s) * 70.dp.toPx(); alpha = s * fadeOut(p) },
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(line, maxLines = 1, softWrap = false, color = onBand, style = MaterialTheme.typography.titleLarge, fontSize = fontPx * 0.62f * fitLine)
+                Text(line, maxLines = 1, softWrap = false, color = onBand, style = lineStyle, fontSize = fontPx * 0.62f * fitLine)
                 Text(tm.full, maxLines = 1, color = onBand.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge, overflow = TextOverflow.Ellipsis)
             }
         }
