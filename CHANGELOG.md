@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.2-alpha] - 2026-12-11
+
+### Fixed
+- **Cropped "TOUCHDOWN" in the score graphic:** the call and the score line were sized from an estimated text width, which was too small for
+  wide letters, so the last letters were cut off. They are now measured with the real font and shrunk to fit.
+
 ## [0.4.1-alpha] - 2026-12-11
 
 ### Fixed
