@@ -11,8 +11,8 @@ android {
         applicationId 'com.iflgamecast.app'
         minSdk 26
         targetSdk 34
-        versionCode 12
-        versionName '0.4.0-alpha'
+        versionCode 13
+        versionName '0.4.1-alpha'
     }
 
     buildFeatures { compose true }
