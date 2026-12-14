@@ -15,82 +15,89 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 
 /*
- * Look and feel: a sports-network style. Near-black header, white cards on a light grey page, one red accent,
- * bold condensed headings, square-ish corners. "My team" swaps the red accent for the team's colour.
+ * Look and feel ("Gamecast 5"): the broadcast look of the Season 5 site. Deep navy pages and panels (a cool light grey in light mode),
+ * one blue accent, red for live, gold for champions, bold italic condensed headings, rounded panels and pill controls.
+ * "My team" swaps the blue accent for the team's colour.
  */
 
-/** The default accent (a broadcast red). */
-const val DEFAULT_SEED = 0xFFD00000.toInt()
+/** The default accent: Gamecast blue. */
+const val DEFAULT_SEED = 0xFF3D7BFF.toInt()
 
-/** Header colour: dark in both light and dark mode. */
-val TopBarColor = Color(0xFF0D0D0D)
+/** Header and hero navy: the same in light and dark mode. */
+val TopBarColor = Color(0xFF071022)
+val HeroNavy = Color(0xFF0C1A36)
 
 /** "LIVE" is always red, whatever the accent. */
-val LiveRed = Color(0xFFD00000)
+val LiveRed = Color(0xFFFF3347)
 
-/** Corner radius shared by cards. */
-val CardShape = RoundedCornerShape(6.dp)
+/** Champions and trophies. */
+val Gold = Color(0xFFF5C451)
+
+/** Corner radius shared by panels. */
+val CardShape = RoundedCornerShape(14.dp)
+val PillShape = RoundedCornerShape(50)
 
 private fun mix(a: Color, b: Color, t: Float) = Color(ColorUtils.blendARGB(a.toArgb(), b.toArgb(), t))
 
-/** Nudges [c] toward black (light page) or white (dark page) until it reads clearly against [bg]. */
+/** Nudges [c] toward white (dark page) or black (light page) until it reads clearly against [bg]. */
 private fun accentOn(c: Color, bg: Color, dark: Boolean): Color {
     var x = c
     val target = if (dark) Color.White else Color.Black
     var i = 0
-    while (ColorUtils.calculateContrast(x.toArgb(), bg.toArgb()) < 4.5 && i < 12) { x = mix(x, target, 0.1f); i++ }
+    while (ColorUtils.calculateContrast(x.toArgb(), bg.toArgb()) < 4.0 && i < 14) { x = mix(x, target, 0.1f); i++ }
     return x
 }
 
-/** Builds the colour scheme: fixed neutrals plus one accent. */
+/** Builds the colour scheme: fixed navy / slate neutrals plus one accent. */
 fun schemeFromSeed(seed: Int, dark: Boolean): ColorScheme {
     val base = Color(seed)
     return if (!dark) {
         val accent = accentOn(base, Color.White, false)
         lightColorScheme(
             primary = accent, onPrimary = readableOn(accent),
-            primaryContainer = mix(accent, Color.White, 0.88f), onPrimaryContainer = mix(accent, Color.Black, 0.6f),
+            primaryContainer = mix(accent, Color.White, 0.86f), onPrimaryContainer = mix(accent, Color.Black, 0.55f),
             inversePrimary = mix(base, Color.White, 0.4f),
-            secondary = Color(0xFF444444), onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE6E6E6), onSecondaryContainer = Color(0xFF111111),
+            secondary = Color(0xFF3C4A66), onSecondary = Color.White,
+            secondaryContainer = Color(0xFFE3E9F4), onSecondaryContainer = Color(0xFF0B1426),
             tertiary = Color(0xFF8A5A00), onTertiary = Color.White,
-            tertiaryContainer = Color(0xFFFFE7A3), onTertiaryContainer = Color(0xFF3B2A00),
-            background = Color(0xFFF2F2F2), onBackground = Color(0xFF111111),
-            surface = Color.White, onSurface = Color(0xFF111111),
-            surfaceVariant = Color(0xFFE9E9E9), onSurfaceVariant = Color(0xFF5F5F5F), surfaceTint = accent,
-            inverseSurface = Color(0xFF222222), inverseOnSurface = Color(0xFFF2F2F2),
+            tertiaryContainer = Color(0xFFFFEBB3), onTertiaryContainer = Color(0xFF3B2A00),
+            background = Color(0xFFEDF1F7), onBackground = Color(0xFF0B1426),
+            surface = Color(0xFFEDF1F7), onSurface = Color(0xFF0B1426),
+            surfaceVariant = Color(0xFFE3E8F1), onSurfaceVariant = Color(0xFF56627A), surfaceTint = accent,
+            inverseSurface = Color(0xFF101A30), inverseOnSurface = Color(0xFFEAF0FB),
             error = Color(0xFFC62828), onError = Color.White, errorContainer = Color(0xFFFDE2E2), onErrorContainer = Color(0xFF5A0000),
-            outline = Color(0xFF8C8C8C), outlineVariant = Color(0xFFDDDDDD), scrim = Color.Black,
-            surfaceBright = Color.White, surfaceDim = Color(0xFFE4E4E4),
-            surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFFAFAFA),
-            surfaceContainerHigh = Color(0xFFF4F4F4), surfaceContainerHighest = Color(0xFFEBEBEB),
+            outline = Color(0xFF8E9AB3), outlineVariant = Color(0xFFD9E0EB), scrim = Color.Black,
+            surfaceBright = Color.White, surfaceDim = Color(0xFFDCE3EE),
+            surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFF6F8FC),
+            surfaceContainerHigh = Color(0xFFEEF2F8), surfaceContainerHighest = Color(0xFFE2E8F2),
         )
     } else {
-        val card = Color(0xFF1A1A1A)
+        val card = Color(0xFF0F1930)
         val accent = accentOn(base, card, true)
         darkColorScheme(
             primary = accent, onPrimary = readableOn(accent),
-            primaryContainer = mix(base, Color(0xFF0A0A0A), 0.72f), onPrimaryContainer = mix(accent, Color.White, 0.8f),
+            primaryContainer = mix(base, Color(0xFF0A1226), 0.7f), onPrimaryContainer = mix(accent, Color.White, 0.78f),
             inversePrimary = mix(base, Color.Black, 0.2f),
-            secondary = Color(0xFFCFCFCF), onSecondary = Color(0xFF111111),
-            secondaryContainer = Color(0xFF333333), onSecondaryContainer = Color(0xFFF0F0F0),
-            tertiary = Color(0xFFFFC857), onTertiary = Color(0xFF3B2A00),
-            tertiaryContainer = Color(0xFF4A3B00), onTertiaryContainer = Color(0xFFFFE7A3),
-            background = Color(0xFF0A0A0A), onBackground = Color(0xFFF2F2F2),
-            surface = Color(0xFF0A0A0A), onSurface = Color(0xFFF2F2F2),
-            surfaceVariant = Color(0xFF2A2A2A), onSurfaceVariant = Color(0xFFA8A8A8), surfaceTint = accent,
-            inverseSurface = Color(0xFFF2F2F2), inverseOnSurface = Color(0xFF222222),
-            error = Color(0xFFFF6B6B), onError = Color(0xFF3B0000), errorContainer = Color(0xFF5A1A1A), onErrorContainer = Color(0xFFFFD9D9),
-            outline = Color(0xFF6E6E6E), outlineVariant = Color(0xFF303030), scrim = Color.Black,
-            surfaceBright = Color(0xFF333333), surfaceDim = Color(0xFF0A0A0A),
-            surfaceContainerLowest = Color.Black, surfaceContainerLow = card, surfaceContainer = Color(0xFF1E1E1E),
-            surfaceContainerHigh = Color(0xFF262626), surfaceContainerHighest = Color(0xFF2E2E2E),
+            secondary = Color(0xFFC3CEE4), onSecondary = Color(0xFF0B1426),
+            secondaryContainer = Color(0xFF1C2944), onSecondaryContainer = Color(0xFFE6ECF8),
+            tertiary = Gold, onTertiary = Color(0xFF3B2A00),
+            tertiaryContainer = Color(0xFF3D3214), onTertiaryContainer = Color(0xFFFFE7A3),
+            background = Color(0xFF060C19), onBackground = Color(0xFFEAF0FB),
+            surface = Color(0xFF060C19), onSurface = Color(0xFFEAF0FB),
+            surfaceVariant = Color(0xFF1A2640), onSurfaceVariant = Color(0xFF93A1BD), surfaceTint = accent,
+            inverseSurface = Color(0xFFEAF0FB), inverseOnSurface = Color(0xFF101A30),
+            error = Color(0xFFFF6B6B), onError = Color(0xFF3B0000), errorContainer = Color(0xFF4A1820), onErrorContainer = Color(0xFFFFD9D9),
+            outline = Color(0xFF41506F), outlineVariant = Color(0xFF1E2A45), scrim = Color.Black,
+            surfaceBright = Color(0xFF22304F), surfaceDim = Color(0xFF060C19),
+            surfaceContainerLowest = Color(0xFF040915), surfaceContainerLow = card, surfaceContainer = Color(0xFF131F38),
+            surfaceContainerHigh = Color(0xFF182542), surfaceContainerHighest = Color(0xFF1F2D4D),
         )
     }
 }
@@ -99,22 +106,28 @@ fun schemeFromSeed(seed: Int, dark: Boolean): ColorScheme {
 
 /** Bold condensed face for scores, headings and labels (built into Android, no font files to ship). */
 private val Condensed = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+private val CondensedItalic = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC))
 
 private fun TextStyle.cond(spacing: Float = 0f) = copy(fontFamily = Condensed, fontWeight = FontWeight.Bold, letterSpacing = spacing.sp)
+private fun TextStyle.italic(spacing: Float = 0f) = copy(fontFamily = CondensedItalic, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, letterSpacing = spacing.sp)
+
+/** The broadcast heading face (bold italic condensed), for places that set a style by hand. */
+val HeadingFamily: FontFamily get() = CondensedItalic
+val CondensedFamily: FontFamily get() = Condensed
 
 private fun appTypography(): Typography {
     val d = Typography()
     return d.copy(
-        displayLarge = d.displayLarge.cond(), displayMedium = d.displayMedium.cond(), displaySmall = d.displaySmall.cond(),
-        headlineLarge = d.headlineLarge.cond(), headlineMedium = d.headlineMedium.cond(), headlineSmall = d.headlineSmall.cond(),
-        titleLarge = d.titleLarge.cond(), titleMedium = d.titleMedium.cond(0.2f), titleSmall = d.titleSmall.cond(0.2f),
-        labelLarge = d.labelLarge.cond(0.4f), labelMedium = d.labelMedium.cond(0.4f), labelSmall = d.labelSmall.cond(0.4f),
+        displayLarge = d.displayLarge.italic(), displayMedium = d.displayMedium.italic(), displaySmall = d.displaySmall.italic(),
+        headlineLarge = d.headlineLarge.italic(), headlineMedium = d.headlineMedium.italic(), headlineSmall = d.headlineSmall.italic(),
+        titleLarge = d.titleLarge.italic(0.2f), titleMedium = d.titleMedium.cond(0.2f), titleSmall = d.titleSmall.cond(0.2f),
+        labelLarge = d.labelLarge.cond(0.6f), labelMedium = d.labelMedium.cond(0.6f), labelSmall = d.labelSmall.cond(0.6f),
     )
 }
 
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(6.dp),
-    large = RoundedCornerShape(8.dp), extraLarge = RoundedCornerShape(10.dp),
+    extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(14.dp), extraLarge = RoundedCornerShape(22.dp),
 )
 
 @Composable
@@ -129,4 +142,4 @@ fun IflTheme(seed: Int, mode: String, content: @Composable () -> Unit) {
 }
 
 // Semantic colours that don't exist in the M3 scheme
-@Composable fun successColor(): Color = if (isDark(LocalSettings.current.theme)) Color(0xFF7BDC8F) else Color(0xFF1B7F3B)
+@Composable fun successColor(): Color = if (isDark(LocalSettings.current.theme)) Color(0xFF5BE38C) else Color(0xFF13843E)

@@ -4,8 +4,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- game alerts go off exactly on time: Android 13+ grants USE_EXACT_ALARM at install; Android 12 uses SCHEDULE_EXACT_ALARM -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- while a followed game is on, a foreground service holds the live stream so notifications update as each play airs -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- lets the in-app updater hand a downloaded update to the system installer (Android still asks the user to allow it) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -40,6 +46,8 @@
         </provider>
 
         <receiver android:name=".GameAlarmReceiver" android:exported="false" />
+
+        <service android:name=".LiveService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

@@ -1,35 +1,22 @@
 package com.iflgamecast.app
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.withContext
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,20 +24,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -63,9 +59,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -123,6 +126,9 @@ fun mmss(sec: Int): String = "${sec / 60}:%02d".format(sec % 60)
 fun fmtClock(sec: Float): String { val s = Math.max(0, Math.round(sec)); return "${s / 60}:%02d".format(s % 60) }
 
 fun readableOn(c: Color): Color = if (c.red * 0.2126f + c.green * 0.7152f + c.blue * 0.0722f > 0.55f) Color(0xFF111111) else Color.White
+
+/** An ISO time from the API as epoch ms (null when missing or unreadable). */
+fun isoMs(iso: String?): Long? = iso?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
 /** A ticking value, refreshed every second (countdowns). */
 @Composable
@@ -174,16 +180,29 @@ fun <T> LoadView(loader: Loader<T>, content: @Composable (T) -> Unit) {
     }
 }
 
-/** Grey placeholder rows that pulse while a screen loads, so the page has its shape before the data arrives. */
+/** Like LoadView but sized to its content (for use inside a list item). */
+@Composable
+fun <T> LoadViewInline(loader: Loader<T>, content: @Composable (T) -> Unit) {
+    when (val st = loader.state.value) {
+        is Load.Loading -> LoadingBox(Modifier.fillMaxWidth().height(120.dp))
+        is Load.Err -> Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(st.e.message ?: "Something went wrong", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.TextButton(onClick = loader.reload) { Text("Try again") }
+        }
+        is Load.Ok -> content(st.v)
+    }
+}
+
+/** Placeholder panels that pulse while a screen loads, so the page has its shape before the data arrives. */
 @Composable
 fun ScreenSkeleton(rows: Int = 6) {
     val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        0.35f, 0.9f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha",
+        0.35f, 0.85f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha",
     )
     val tone = MaterialTheme.colorScheme.surfaceContainerHighest
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(rows) {
-            Box(Modifier.fillMaxWidth().height(if (it == 0) 96.dp else 64.dp).graphicsLayer { this.alpha = alpha }.background(tone, CardShape))
+            Box(Modifier.fillMaxWidth().height(if (it == 0) 150.dp else 72.dp).graphicsLayer { this.alpha = alpha }.background(tone, CardShape))
         }
     }
 }
@@ -206,7 +225,7 @@ fun ErrorState(e: Throwable, onRetry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Filled.CloudOff, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title.uppercase(), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(4.dp))
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
@@ -217,67 +236,119 @@ fun ErrorState(e: Throwable, onRetry: () -> Unit) {
 @Composable
 fun EmptyState(icon: ImageVector, title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.outline)
-        Spacer(Modifier.height(8.dp))
+        Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(12.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
-/* ---------------------------------------------------------------- small components */
+/* ---------------------------------------------------------------- crests and marks */
 
+/**
+ * A club crest. The crests are transparent artwork, shown as they are; until one has loaded (or if a club has none) a rounded tile in the
+ * club's colours with its abbreviation stands in.
+ */
 @Composable
 fun TeamBadge(t: Team, size: Dp) {
     val ctx = LocalContext.current
     val big = size > 40.dp
     val logoUrl = t.logoUrl
     var loaded by remember(logoUrl, big) { mutableStateOf(logoUrl != null && Logos.isCached(ctx, logoUrl, big)) }
-    Box(
-        Modifier.size(size).clip(CircleShape).background(t.c1).border(BorderStroke(size.value.coerceAtMost(40f).div(16f).dp.coerceAtLeast(1.5.dp), t.c2), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(t.abbr, color = readableOn(t.c1), fontSize = (size.value * 0.3f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        val url = t.logoUrl
-        if (url != null) AsyncImage(
-            model = remember(url, big) { Logos.request(ctx, url, big) }, contentDescription = null, contentScale = ContentScale.Fit,
-            onSuccess = { loaded = true },
-            modifier = Modifier.fillMaxSize().background(if (loaded) Color.White else Color.Transparent).padding(size * 0.12f),
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (!loaded) Box(
+            Modifier.fillMaxSize(0.86f).clip(RoundedCornerShape(size * 0.26f)).background(Brush.linearGradient(listOf(t.c1, t.c1.darker(0.6f))))
+                .border(BorderStroke((size.value / 22f).coerceIn(1f, 3f).dp, t.c2.copy(alpha = 0.8f)), RoundedCornerShape(size * 0.26f)),
+            contentAlignment = Alignment.Center,
+        ) { Text(t.abbr, color = readableOn(t.c1), fontSize = (size.value * 0.27f).sp, fontFamily = HeadingFamily, maxLines = 1) }
+        if (logoUrl != null) AsyncImage(
+            model = remember(logoUrl, big) { Logos.request(ctx, logoUrl, big) }, contentDescription = t.name, contentScale = ContentScale.Fit,
+            onSuccess = { loaded = true }, modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
+fun Color.darker(f: Float) = Color(red * f, green * f, blue * f, alpha)
+
+/** A conference's crest (served by the site at /conferences/OFC.svg), or a coloured tile with its initials. */
 @Composable
-fun Tag(text: String, container: Color = MaterialTheme.colorScheme.surfaceContainerHigh, content: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Surface(color = container, contentColor = content, shape = RoundedCornerShape(3.dp)) {
-        Text(text, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+fun ConferenceMark(id: String?, size: Dp) {
+    val conf = conferenceOf(id) ?: return
+    val ctx = LocalContext.current
+    var loaded by remember(conf.id) { mutableStateOf(false) }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (!loaded) Box(Modifier.fillMaxSize(0.9f).clip(RoundedCornerShape(size * 0.22f)).background(conf.color), contentAlignment = Alignment.Center) {
+            Text(conf.short, color = Color.White, fontSize = (size.value * 0.3f).sp, fontFamily = HeadingFamily)
+        }
+        AsyncImage(
+            model = remember(conf.id, Api.base) { Logos.request(ctx, Api.base + "/conferences/${conf.id}.svg", size > 40.dp) }, contentDescription = conf.name,
+            contentScale = ContentScale.Fit, onSuccess = { loaded = true }, modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
-/** Solid red broadcast-style "LIVE" tag. */
+/* ---------------------------------------------------------------- small components */
+
+@Composable
+fun Tag(text: String, container: Color = MaterialTheme.colorScheme.surfaceContainerHighest, content: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Surface(color = container, contentColor = content, shape = PillShape) {
+        Text(text.uppercase(), Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/** Red "LIVE" pill with a pulsing dot. */
 @Composable
 fun LiveBadge(text: String = "LIVE") {
-    Surface(color = LiveRed, contentColor = Color.White, shape = RoundedCornerShape(3.dp)) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
+    val pulse by rememberInfiniteTransition(label = "live").animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "dot")
+    Surface(color = LiveRed, contentColor = Color.White, shape = PillShape) {
+        Row(Modifier.padding(horizontal = 9.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).graphicsLayer { alpha = pulse }.clip(CircleShape).background(Color.White))
             Spacer(Modifier.width(6.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium)
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
 
-/** Section title: accent bar, bold condensed capitals, optional action link. */
+/** The small "International Football League / Season 5" line above page titles and heroes. */
+@Composable
+fun Kicker(vararg parts: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Text(parts.filter { it.isNotEmpty() }.joinToString("  /  ").uppercase(), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** Section title: an accent slash and bold italic capitals, with an optional action link. */
 @Composable
 fun SectionHeader(title: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(18.dp).background(MaterialTheme.colorScheme.primary))
-            Spacer(Modifier.width(8.dp))
-            Text(title.uppercase(), style = MaterialTheme.typography.titleMedium)
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(4.dp).height(18.dp).graphicsLayer { rotationZ = 14f }.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+            Spacer(Modifier.width(10.dp))
+            Text(title.uppercase(), style = MaterialTheme.typography.titleLarge, fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (actionLabel != null && onAction != null) TextButton(onClick = onAction) { Text(actionLabel.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+        if (actionLabel != null && onAction != null) Row(
+            Modifier.clip(PillShape).clickable(onClick = onAction).padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(actionLabel.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
+/** A page title in the broadcast style: kicker, then big italic capitals. */
+@Composable
+fun PageTitle(title: String, vararg kicker: String, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            if (kicker.isNotEmpty()) Kicker(*kicker)
+            Text(title.uppercase(), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        trailing?.invoke()
+    }
+}
+
+/** A panel: the app's card, a rounded surface with a hairline edge. */
 @Composable
 fun FilledCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, color: Color = MaterialTheme.colorScheme.surfaceContainerLow, content: @Composable () -> Unit) {
     val colors = CardDefaults.cardColors(containerColor = color)
@@ -286,7 +357,34 @@ fun FilledCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, col
     else Card(modifier.fillMaxWidth(), colors = colors, shape = CardShape, border = border) { content() }
 }
 
-/** A scoreboard row: both teams with scores on the left (winner bold with a pointer, loser dimmed), a divider, then status / time. */
+/** A navy hero panel with a glow in [glow] (a team's colour) behind its content; dark in both themes, like the site's feature cards. */
+@Composable
+fun HeroPanel(modifier: Modifier = Modifier, glow: Color = MaterialTheme.colorScheme.primary, glow2: Color? = null, onClick: (() -> Unit)? = null, content: @Composable BoxScope.() -> Unit) {
+    val base = HeroNavy
+    Box(
+        modifier.fillMaxWidth().clip(CardShape)
+            .background(Brush.linearGradient(listOf(base, Color(0xFF09132A))))
+            .drawBehind {
+                drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.55f), Color.Transparent), center = Offset(size.width * 0.92f, size.height * 0.1f), radius = size.width * 0.65f), size.width * 0.65f, Offset(size.width * 0.92f, size.height * 0.1f))
+                if (glow2 != null) drawCircle(Brush.radialGradient(listOf(glow2.copy(alpha = 0.45f), Color.Transparent), center = Offset(size.width * 0.05f, size.height * 0.95f), radius = size.width * 0.6f), size.width * 0.6f, Offset(size.width * 0.05f, size.height * 0.95f))
+            }
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), CardShape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        content = content,
+    )
+}
+
+/** A grey band naming a group of rows inside a panel (a date, a division). */
+@Composable
+fun PanelBand(text: String, trailing: String? = null, lead: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) { lead(); Spacer(Modifier.width(8.dp)) }
+        Text(text.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (trailing != null) Text(trailing.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A scoreboard row: both teams with crests and scores (winner bright, loser dimmed), then the status column. */
 @Composable
 fun GameRow(g: Game, detail: Boolean = true, onClick: () -> Unit) {
     val s = LocalSettings.current
@@ -294,62 +392,57 @@ fun GameRow(g: Game, detail: Boolean = true, onClick: () -> Unit) {
     val line = c.outlineVariant
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).drawBehind {
-            // the divider before the status column, drawn directly instead of measuring the row twice
-            val x = size.width - 88.dp.toPx()
-            drawLine(line, Offset(x, 8.dp.toPx()), Offset(x, size.height - 8.dp.toPx()), 1.dp.toPx())
+            val x = size.width - 92.dp.toPx()
+            drawLine(line, Offset(x, 10.dp.toPx()), Offset(x, size.height - 10.dp.toPx()), 1.dp.toPx())
+            if (g.isLive) drawRect(LiveRed, Offset.Zero, androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in listOf(g.away, g.home)) {
                 val won = g.isFinal && g.winner == t.id
                 val lost = g.isFinal && g.winner != null && g.winner != t.id
                 val tone = if (lost) c.onSurfaceVariant else c.onSurface
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TeamBadge(t, 30.dp)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(t.abbr, Modifier.width(44.dp), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
                     Text(
-                        t.name + if (s.favId == t.id) "  ★" else "", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyLarge, fontWeight = if (lost) FontWeight.Normal else FontWeight.SemiBold, color = tone,
+                        t.nickname + if (s.favId == t.id) "  ★" else "", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                     )
                     if (t.score != null) {
-                        Text(if (won) "◀" else "", Modifier.padding(end = 6.dp), fontSize = 9.sp, color = c.onSurface)
-                        Text("${t.score}", Modifier.width(34.dp), style = MaterialTheme.typography.titleLarge, color = tone, textAlign = TextAlign.End)
+                        if (won) Text("◀", Modifier.padding(end = 6.dp), fontSize = 9.sp, color = c.primary)
+                        Text("${t.score}", Modifier.width(34.dp), style = MaterialTheme.typography.titleLarge, color = tone, textAlign = TextAlign.End, fontWeight = if (won) FontWeight.Black else FontWeight.Bold)
                     }
                 }
             }
         }
-        Column(Modifier.width(88.dp).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // [detail] adds the week / day under the status; the Games tab already shows both in its tabs and date bands
+        Column(Modifier.width(92.dp).padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             when {
-                g.isLive -> { LiveBadge(); if (detail) Text(g.weekLabel, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1) }
+                g.isLive -> { LiveBadge(); if (detail) Text(g.weekLabel.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 g.isFinal -> {
                     Text(if (g.overtime) "FINAL/OT" else "FINAL", style = MaterialTheme.typography.labelLarge)
-                    if (detail) Text(g.weekLabel, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
+                    if (detail) Text(g.weekLabel.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 else -> {
                     val ms = g.startsAtMs
                     if (ms != null) {
                         Text(fmtTime(ms), style = MaterialTheme.typography.labelLarge)
-                        if (detail) Text(dayLabel(ms), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
-                    } else Text("TBD", style = MaterialTheme.typography.labelLarge)
+                        if (detail) Text(dayLabel(ms).uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
+                    } else Text("TBD", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                 }
             }
         }
     }
 }
 
-/** A list of scoreboard rows in one card, optionally under a grey date band. */
+/** A panel of scoreboard rows, optionally under a band (a date or a round). */
 @Composable
 fun GameList(games: List<Game>, header: String? = null, detail: Boolean = true, onGame: (Game) -> Unit) {
-    FilledCard(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    FilledCard {
         Column {
-            if (header != null) {
-                Text(
-                    header.uppercase(), Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 16.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            if (header != null) PanelBand(header)
             games.forEachIndexed { i, g ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 GameRow(g, detail) { onGame(g) }
@@ -360,17 +453,18 @@ fun GameList(games: List<Game>, header: String? = null, detail: Boolean = true, 
 
 /** Win-probability bar split between the two teams' colours. */
 @Composable
-fun WinProbBar(away: Team, home: Team, homeProb: Float, label: String = "Win probability") {
+fun WinProbBar(away: Team, home: Team, homeProb: Float, label: String = "Win probability", onDark: Boolean = false) {
     val p = homeProb.coerceIn(0f, 1f)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+    val muted = if (onDark) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(PillShape).background(if (onDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             if (1f - p > 0.001f) Box(Modifier.weight(1f - p).fillMaxSize().background(away.c1))
             if (p > 0.001f) Box(Modifier.weight(p).fillMaxSize().background(home.c1))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${away.abbr} ${Math.round((1f - p) * 100)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${Math.round(p * 100)}% ${home.abbr}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${away.abbr} ${Math.round((1f - p) * 100)}%", style = MaterialTheme.typography.labelMedium, color = muted)
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = muted)
+            Text("${Math.round(p * 100)}% ${home.abbr}", style = MaterialTheme.typography.labelMedium, color = muted)
         }
     }
 }
@@ -378,15 +472,18 @@ fun WinProbBar(away: Team, home: Team, homeProb: Float, label: String = "Win pro
 @Composable
 fun PlayItem(p: Play, game: Game?, highlight: Boolean = p.scoringTeam != null) {
     val c = MaterialTheme.colorScheme
+    val scorer = game?.let { g -> listOf(g.home, g.away).firstOrNull { it.id == p.scoringTeam } }
     Row(
-        Modifier.fillMaxWidth().then(if (highlight) Modifier.background(c.primaryContainer.copy(alpha = 0.55f), RoundedCornerShape(4.dp)) else Modifier).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth()
+            .then(if (highlight) Modifier.background(Brush.horizontalGradient(listOf((scorer?.c1 ?: c.primary).copy(alpha = 0.22f), Color.Transparent)), RoundedCornerShape(10.dp)) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Column(Modifier.width(52.dp)) {
-            Text(qLabel(p.quarter), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            Text(qLabel(p.quarter), style = MaterialTheme.typography.labelLarge, color = c.onSurface)
             Text(p.clock, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
         }
         Column(Modifier.weight(1f)) {
-            if (p.situation != null) Text(p.situation, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            if (p.situation != null) Text(p.situation.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             Text(p.text, style = MaterialTheme.typography.bodyMedium)
             val labels = ArrayList<Pair<String, Int>>()   // text, kind: 0 plain, 1 scoring, 2 bad
             val tagSet = p.tags
@@ -399,7 +496,7 @@ fun PlayItem(p: Play, game: Game?, highlight: Boolean = p.scoringTeam != null) {
             if (p.scoringTeam != null && game != null) labels.add("${game.away.abbr} ${p.awayScore} – ${p.homeScore} ${game.home.abbr}" to 1)
             if (labels.isNotEmpty()) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((text, kind) in labels) when (kind) {
-                    1 -> Tag(text, c.primaryContainer, c.onPrimaryContainer)
+                    1 -> Tag(text, c.primary, c.onPrimary)
                     2 -> Tag(text, c.errorContainer, c.onErrorContainer)
                     else -> Tag(text)
                 }
@@ -408,12 +505,11 @@ fun PlayItem(p: Play, game: Game?, highlight: Boolean = p.scoringTeam != null) {
     }
 }
 
-/* ---------------------------------------------------------------- shared refined controls */
+/* ---------------------------------------------------------------- controls */
 
-val ButtonShape = RoundedCornerShape(6.dp)
-val SheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+val ButtonShape = RoundedCornerShape(50)
+val SheetShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
 
-// Buttons with the app's squarer corners (the Material default is a full pill).
 @Composable
 fun AppButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: PaddingValues = ButtonDefaults.ContentPadding, content: @Composable RowScope.() -> Unit) =
     Button(onClick, modifier, enabled, shape = ButtonShape, contentPadding = contentPadding, content = content)
@@ -426,29 +522,43 @@ fun AppTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: 
 fun AppOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, contentPadding: PaddingValues = ButtonDefaults.ContentPadding, content: @Composable RowScope.() -> Unit) =
     OutlinedButton(onClick, modifier, enabled, shape = ButtonShape, contentPadding = contentPadding, content = content)
 
-/** One tab: bold capitals with an accent underline when selected. */
+/** A white pill button for use on navy heroes. */
 @Composable
-fun TabCell(label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, pad: Dp = 12.dp, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Column(
-        modifier.selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick).height(44.dp).padding(horizontal = pad),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (!enabled) c.outlineVariant else if (selected) c.onSurface else c.onSurfaceVariant)
-        }
-        Box(Modifier.fillMaxWidth().height(3.dp).background(if (selected && enabled) c.primary else Color.Transparent))
+fun HeroButton(text: String, icon: ImageVector? = null, onClick: () -> Unit) {
+    Button(onClick, shape = ButtonShape, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0B1426)), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
-/** A scrolling row of tabs (weeks, divisions, stat categories), with an optional extra control at the end. */
+/** One pill in a row of choices (weeks, conferences, divisions, stat categories). */
+@Composable
+fun TabCell(label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, pad: Dp = 14.dp, lead: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier.height(36.dp).clip(PillShape)
+            .background(if (selected && enabled) c.primary else Color.Transparent)
+            .then(if (!selected) Modifier.border(1.dp, c.outlineVariant, PillShape) else Modifier)
+            .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = pad),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        if (lead != null) { lead(); Spacer(Modifier.width(6.dp)) }
+        Text(
+            label.uppercase(), style = MaterialTheme.typography.labelLarge, maxLines = 1,
+            color = if (!enabled) c.outline else if (selected) c.onPrimary else c.onSurfaceVariant,
+        )
+    }
+}
+
+/** A scrolling row of pills, with an optional extra control at the end. */
 @Composable
 fun ScrollTabs(
     labels: List<String>, selected: Int, modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(),
     trailing: (@Composable () -> Unit)? = null, onSelect: (Int) -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        LazyRow(state = state, contentPadding = PaddingValues(horizontal = 4.dp)) {
+    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        LazyRow(state = state, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(labels) { i, l -> TabCell(l, i == selected) { onSelect(i) } }
             if (trailing != null) item { trailing() }
         }
@@ -456,14 +566,24 @@ fun ScrollTabs(
     }
 }
 
-/** A few tabs sharing the width equally (game and team pages). */
+/** A few choices sharing the width equally in one segmented pill (game and team pages). */
 @Composable
 fun EqualTabs(labels: List<String>, selected: Int, modifier: Modifier = Modifier, enabled: (Int) -> Boolean = { true }, onSelect: (Int) -> Unit) {
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Row(Modifier.fillMaxWidth()) {
-            labels.forEachIndexed { i, l -> TabCell(l, i == selected, Modifier.weight(1f), enabled(i), pad = 4.dp) { onSelect(i) } }
+    val c = MaterialTheme.colorScheme
+    Box(modifier.fillMaxWidth().background(c.background).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().clip(PillShape).background(c.surfaceContainerHigh).padding(4.dp)) {
+            labels.forEachIndexed { i, l ->
+                val sel = i == selected; val on = enabled(i)
+                Box(
+                    Modifier.weight(1f).height(34.dp).clip(PillShape).background(if (sel && on) c.primary else Color.Transparent)
+                        .selectable(selected = sel, enabled = on, role = Role.Tab) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(l.uppercase(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (!on) c.outline else if (sel) c.onPrimary else c.onSurfaceVariant)
+                }
+            }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -484,8 +604,28 @@ fun TeamNameCell(t: Team, modifier: Modifier = Modifier, starred: Boolean = fals
     Column(modifier) {
         Text(
             city + if (starred) " ★" else "", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+            style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
         )
         if (nick.isNotEmpty()) Text(nick, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** A panel row that opens something: leading content, title and subtitle, and a chevron. */
+@Composable
+fun LinkRow(title: String, subtitle: String? = null, lead: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) { lead(); Spacer(Modifier.width(12.dp)) }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (trailing != null) trailing()
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A column of rows in one panel with hairlines between them. */
+@Composable
+fun PanelColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    FilledCard(modifier) { Column(content = content) }
 }

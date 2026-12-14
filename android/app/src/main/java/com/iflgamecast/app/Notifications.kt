@@ -39,7 +39,7 @@ object NotifyPlan {
      * you picked) or have its score followed (live or final updates are on, and it is one you picked, or, with "one team" scores,
      * a game of that team). Games that already finished are never included; a game that is live right now is, so its score can be followed.
      */
-    fun plan(games: List<GameLite>, o: NotifyOptions, now: Long, limit: Int = 40): List<PlanItem> =
+    fun plan(games: List<GameLite>, o: NotifyOptions, now: Long, limit: Int = 120): List<PlanItem> =
         games.asSequence()
             .filter { it.status == "live" || (it.status == "scheduled" && (it.startsAtMs ?: 0L) > now - 60_000L) }
             .mapNotNull { g ->

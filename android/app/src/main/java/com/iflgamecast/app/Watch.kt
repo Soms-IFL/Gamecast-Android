@@ -480,7 +480,7 @@ private fun Scrubber(v: VState, onDark: Boolean, modifier: Modifier = Modifier) 
 
 /* ---------------------------------------------------------------- fullscreen */
 
-private val HudBg = Color(0xB3000000)
+private val HudBg = Color(0xC7071022)
 
 /** Broadcast-style score bug: both teams, scores, quarter / clock and down & distance in one small pill. */
 @Composable
@@ -824,7 +824,7 @@ private fun FieldBox(v: VState, modifier: Modifier, fullscreen: Boolean = false)
         AnimatedVisibility(v.finalShown.value, enter = fadeIn(tween(350)), exit = fadeOut()) { FinalPanel(v, Modifier.fillMaxSize()) }
         if (!fullscreen) IconButton(
             onClick = { v.fs = true }, Modifier.align(Alignment.TopEnd).padding(4.dp),
-            colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x8C000000), contentColor = Color.White),
+            colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x99071022), contentColor = Color.White),
         ) { Icon(Icons.Filled.Fullscreen, "Fullscreen") }
     }
 }
@@ -946,7 +946,7 @@ private fun BannerPill(v: VState, ev: SimEvent, modifier: Modifier = Modifier) {
             val s = easeOutCubic(segment(p, 0f, 0.14f))
             translationY = -(1f - s) * 40.dp.toPx(); alpha = s * fadeOut(p)
         },
-        shape = RoundedCornerShape(6.dp), color = if (bad) Color(0xFFB3261E) else Color(0xE6000000), contentColor = Color.White,
+        shape = PillShape, color = if (bad) Color(0xFFD8323F) else Color(0xEB0C1A36), contentColor = Color.White,
     ) { Text((ev.banner ?: "").uppercase(), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium) }
 }
 
@@ -983,7 +983,7 @@ private fun FinalPanel(v: VState, modifier: Modifier = Modifier) {
     val onBand = readableOn(bandColor)
     val accent = if (winner != null) accentOn(winner.c2, bandColor) else Color.White.copy(alpha = 0.5f)
 
-    BoxWithConstraints(modifier.background(Color(0xE6000000))) {
+    BoxWithConstraints(modifier.background(Color(0xEB071022))) {
         val compact = maxHeight < 230.dp
         val logo = if (compact) 44.dp else (maxHeight * 0.30f).coerceIn(56.dp, 100.dp)
         val scoreSp = with(LocalDensity.current) { (if (compact) 28.dp else (maxHeight * 0.15f).coerceIn(30.dp, 60.dp)).toSp() }

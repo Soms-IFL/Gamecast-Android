@@ -16,23 +16,30 @@ import org.json.JSONObject
 
 /* ---------------------------------------------------------------- playoff odds */
 
-class TeamOdds(val playoffs: Double, val bowl: Double, val champ: Double)
+/** One club's chances. [conf] = win its conference (reach the Bowl through the conference title game); 0 before the Season 5 split. */
+class TeamOdds(val playoffs: Double, val bowl: Double, val champ: Double, val conf: Double = 0.0)
 
 class OddsResult(
     val teams: Map<String, TeamOdds>, val refs: Map<String, Team>, val playoffsKnown: Boolean, val seeds: List<String>,
     val champion: String?, val played: Int, val total: Int, val sims: Int,
+    /** True from Season 5: eight playoff teams, four per conference, and conference title games before the Bowl. */
+    val split: Boolean = false,
 ) {
     fun note(id: String?): String = when {
         champion != null -> if (champion == id) "Champions!" else ""
         playoffsKnown && id != null && id !in seeds -> "Missed the playoffs this season."
-        playoffsKnown && id != null -> "Playoff seed ${seeds.indexOf(id) + 1}."
+        playoffsKnown && id != null -> {
+            val i = seeds.indexOf(id)
+            if (split) "No. ${i % 4 + 1} seed in the ${if (i < 4) "OFC" else "RFC"}." else "Playoff seed ${i + 1}."
+        }
         else -> "Simulated %,d times from team ratings · %d of %d games played".format(sims, played, total)
     }
 }
 
 /**
- * Chance for every team to make the playoffs, reach the IFL Bowl and win it: the rest of the season is simulated with the engine's own
- * pre-game win model (see assets/sim/glue.js). Built only from the public API; cached until a game finishes or ten minutes pass.
+ * Chance for every team to make the playoffs, win its conference and reach and win the IFL Bowl: the rest of the season is simulated with
+ * the engine's own pre-game win model (see assets/sim/glue.js), following the server's bracket (two conferences from Season 5).
+ * Built only from the public API; cached until a game finishes or ten minutes pass.
  */
 object OddsLoader {
     private var key: String? = null
@@ -61,39 +68,32 @@ object OddsLoader {
             if (g.isFinal) played.put(JSONObject().put("home", g.home.id).put("away", g.away.id).put("hs", g.home.score ?: 0).put("as", g.away.score ?: 0))
             else remaining.put(JSONObject().put("home", g.home.id).put("away", g.away.id).apply { g.venue?.host?.let { put("host", it) } })
         }
-        val seedsArr = st.o("playoffs")?.a("seeds")
-        var playoffs: JSONObject? = null
-        var seedIds: List<String> = emptyList()
-        if (seedsArr != null && seedsArr.length() > 0) {
-            val sorted = seedsArr.mapObjs { it }.sortedBy { it.i("seed") }
-            seedIds = sorted.map { it.s("id") }
-            playoffs = JSONObject().put("seeds", JSONArray(seedIds))
-        }
-        fun resultOf(g: Game) = if (g.isFinal) JSONObject().put("hs", g.home.score ?: 0).put("as", g.away.score ?: 0) else null
-        val sf = games.filter { it.id == "P-SF1" || it.id == "P-SF2" }.sortedBy { it.id }
-        val fin = games.firstOrNull { it.id == "P-F" }
+        // seeds in the server's order: OFC 1-4 then RFC 1-4 (Season 5 on), or 1-4
+        val seedObjs = st.o("playoffs")?.a("seeds")?.mapObjs { it }.orEmpty()
+            .sortedWith(compareBy({ CONFERENCES.indexOfFirst { c -> c.id == it.sn("conference") } }, { it.i("seed") }))
+        val seedIds = seedObjs.map { it.s("id") }
+        val bracket = JSONArray()
+        for (g in games.filter { it.playoff }) bracket.put(JSONObject().put("gid", g.id).put("home", g.home.id).put("away", g.away.id)
+            .put("host", g.venue?.host ?: JSONObject.NULL)
+            .apply { if (g.isFinal) put("result", JSONObject().put("hs", g.home.score ?: 0).put("as", g.away.score ?: 0)) })
         val champion = st.o("champion")?.sn("id")
         val input = JSONObject().put("teams", JSONArray(refs.keys.toList())).put("ratings", ratings).put("played", played).put("remaining", remaining)
-            .put("sims", 800).put("champion", champion ?: JSONObject.NULL)
-        input.put("playoffs", playoffs ?: JSONObject.NULL)
-        input.put("semis", if (playoffs != null && sf.size == 2) JSONArray(sf.map { g ->
-            JSONObject().put("home", g.home.id).put("away", g.away.id).apply { g.venue?.host?.let { put("host", it) }; resultOf(g)?.let { put("result", it) } }
-        }) else JSONObject.NULL)
-        input.put("final", if (fin != null) JSONObject().put("home", fin.home.id).put("away", fin.away.id).put("host", fin.venue?.host ?: JSONObject.NULL)
-            .apply { resultOf(fin)?.let { put("result", it) } } else JSONObject.NULL)
+            .put("seeds", JSONArray(seedIds)).put("bracket", bracket).put("sims", 800).put("champion", champion ?: JSONObject.NULL)
 
-        val k = listOf(played.length(), if (playoffs != null) 1 else 0, sf.count { it.isFinal }, if (fin != null) 1 else 0, champion ?: "").joinToString("|")
+        val k = listOf(played.length(), seedIds.size, games.count { it.playoff && it.isFinal }, games.count { it.playoff }, champion ?: "", refs.size).joinToString("|")
         if (k == key && System.currentTimeMillis() - at < 600_000 && cached != null) return cached
         // the simulation is the slow part: reuse the last result (saved on disk) while nothing about the season has changed
         val disk = ctx.getSharedPreferences("ifl_cache", Context.MODE_PRIVATE)
-        val saved = if (disk.getString("odds_key", null) == k && System.currentTimeMillis() - disk.getLong("odds_at", 0L) < 600_000) disk.getString("odds_out", null) else null
+        val saved = if (disk.getString("odds_key2", null) == k && System.currentTimeMillis() - disk.getLong("odds_at", 0L) < 600_000) disk.getString("odds_out", null) else null
         val out = withContext(Dispatchers.Default) {
-            JSONObject(saved ?: SimEngine.odds(ctx, input).also { disk.edit().putString("odds_key", k).putString("odds_out", it).putLong("odds_at", System.currentTimeMillis()).apply() })
+            JSONObject(saved ?: SimEngine.odds(ctx, input).also { disk.edit().putString("odds_key2", k).putString("odds_out", it).putLong("odds_at", System.currentTimeMillis()).apply() })
         }
         val tObj = out.o("teams") ?: return null
+        val split = out.b("split") || refs.values.any { it.conference != null }
         val res = OddsResult(
-            teams = tObj.keyList().associateWith { id -> tObj.getJSONObject(id).let { TeamOdds(it.d("playoffs"), it.d("bowl"), it.d("champ")) } },
-            refs = refs, playoffsKnown = playoffs != null, seeds = seedIds, champion = champion, played = played.length(), total = reg.size, sims = out.i("sims"),
+            teams = tObj.keyList().associateWith { id -> tObj.getJSONObject(id).let { TeamOdds(it.d("playoffs"), it.d("bowl"), it.d("champ"), it.d("conf")) } },
+            refs = refs, playoffsKnown = seedIds.isNotEmpty(), seeds = seedIds, champion = champion, played = played.length(), total = reg.size, sims = out.i("sims"),
+            split = split,
         )
         key = k; at = System.currentTimeMillis(); cached = res
         return res
@@ -155,6 +155,7 @@ suspend fun loadReplay(ctx: Context, g: Game, season: Int?): ReplayData {
     gj ?: throw ApiException(404, "Game data not found")
     val args = JSONObject().put("home", gj.s("home")).put("away", gj.s("away")).put("seed", gj.s("seed")).put("gid", gj.s("gid"))
         .put("playoff", gj.b("playoff")).put("out", gj.a("out")).put("venue", gj.o("venue") ?: JSONObject.NULL).put("rosters", rosters ?: JSONObject.NULL)
+        .put("simVersion", if (gj.hasValue("simVersion")) gj.i("simVersion", 1) else 1)   // Season 5 stores the rules revision per game
     val sim = withContext(Dispatchers.Default) { parseSim(SimEngine.simulate(ctx, args)) }
     return ReplayData(sim, gj.l("airStart"), offset)
 }

@@ -2,13 +2,13 @@ package com.iflgamecast.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,35 +17,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SportsFootball
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TableChart
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,12 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -71,52 +56,76 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 
-/* ---------------------------------------------------------------- games (schedule by week) */
+/* ---------------------------------------------------------------- scores (schedule by week) */
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Playoff rounds in bracket order, for grouping the playoff week. */
+private fun roundRank(g: Game): Int = when {
+    g.id.endsWith("-SF1") || g.id.endsWith("-SF2") || g.id == "P-SF1" || g.id == "P-SF2" -> 0
+    g.id.endsWith("-CC") -> 1
+    g.id == "P-F" -> 2
+    else -> 3
+}
+
 @Composable
 fun GamesScreen() {
     val s = LocalSettings.current
     val nav = LocalNav.current
-    val loader = rememberLoad(s.season, s.base, pollMs = 10_000L, staleFirst = true) { Api.allGames(s.season) }   // 10 s: live scores in the list keep up
+    val loader = rememberLoad(s.season, s.base, pollMs = 10_000L, staleFirst = true) { Api.allGames(s.season) }   // 10 s: live scores keep up
     var selected by rememberSaveable(s.season) { mutableStateOf<String?>(null) }
-    var onlyFav by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf("all") }       // all | OFC | RFC | mine
     LoadView(loader) { games ->
         if (games.isEmpty()) { EmptyState(Icons.Filled.EventBusy, "No games yet", "The schedule appears once a season is created."); return@LoadView }
         val byWeek = games.groupBy { it.week }
         val keys = byWeek.keys.sortedWith(compareBy({ it == "P" }, { it.toIntOrNull() ?: 99 }))
         val default = (games.firstOrNull { it.isLive } ?: games.firstOrNull { it.isScheduled })?.week ?: keys.last()
         val week = selected?.takeIf { it in byWeek } ?: default
+        val split = games.any { it.home.conference != null }
         var list = byWeek[week].orEmpty()
-        if (onlyFav && s.favId != null) list = list.filter { it.home.id == s.favId || it.away.id == s.favId }
-        val days = list.groupBy { g -> g.startsAtMs?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() } }
-        val chipState = rememberLazyListState()
-        LaunchedEffect(week) { chipState.animateScrollToItem(maxOf(0, keys.indexOf(week) - 1)) }
+        list = when (filter) {
+            "mine" -> if (s.favId != null) list.filter { it.home.id == s.favId || it.away.id == s.favId } else list
+            "OFC", "RFC" -> list.filter { it.home.conference == filter || it.away.conference == filter || it.conference == filter }
+            else -> list
+        }
+        val groups: List<Pair<String, List<Game>>> = if (week == "P") list.sortedBy { roundRank(it) }.groupBy { it.round ?: it.weekLabel }.toList()
+        else list.groupBy { g -> g.startsAtMs?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() } }
+            .map { (day, gs) -> (gs.first().startsAtMs?.let { dayLabel(it, long = true) } ?: if (day == null) "Time to be announced" else "") to gs }
+        val weekState = rememberLazyListState()
+        LaunchedEffect(week) { weekState.animateScrollToItem(maxOf(0, keys.indexOf(week) - 1)) }
+        val size = LocalWinSize.current
         Column(Modifier.fillMaxSize()) {
-            // week selector: underlined tabs like a scoreboard date bar, with a "My team" toggle at the end
-            ScrollTabs(
-                labels = keys.map { if (it == "P") "Playoffs" else "Week $it" }, selected = keys.indexOf(week), state = chipState,
-                trailing = if (s.favId != null) ({
-                    val tone = if (onlyFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Column(Modifier.selectable(selected = onlyFav, role = Role.Switch, onClick = { onlyFav = !onlyFav }).height(44.dp).padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Star, null, Modifier.size(14.dp), tint = tone)
-                            Spacer(Modifier.width(4.dp))
-                            Text("MY TEAM", style = MaterialTheme.typography.labelLarge, color = tone)
-                        }
-                        Box(Modifier.fillMaxWidth().height(3.dp).background(if (onlyFav) MaterialTheme.colorScheme.primary else Color.Transparent))
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                Box(Modifier.padding(start = pagePadding(), end = pagePadding(), top = 12.dp)) {
+                    val played = list.count { it.isFinal }
+                    PageTitle(if (week == "P") "Playoffs" else "Week $week", "Scores", if (s.season != null) "Season ${s.season}" else "", "$played of ${list.size} final")
+                }
+                LazyRow(state = weekState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(keys) { k ->
+                        val live = byWeek[k].orEmpty().any { it.isLive }
+                        TabCell(if (k == "P") "Playoffs" else "Wk $k", k == week, lead = if (live) ({ Box(Modifier.size(7.dp).clip(CircleShape).background(LiveRed)) }) else null) { selected = k }
                     }
-                }) else null,
-            ) { selected = keys[it] }
-            val size = LocalWinSize.current
-            if (days.isEmpty()) EmptyState(Icons.Filled.EventBusy, "No games match")
+                }
+                val filters = buildList {
+                    add("all" to "All games")
+                    if (split) { add("OFC" to "OFC"); add("RFC" to "RFC") }
+                    if (s.favId != null) add("mine" to "My club")
+                }
+                if (filters.size > 1) LazyRow(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filters) { (k, label) ->
+                        TabCell(label, filter == k, pad = 12.dp, lead = when (k) {
+                            "OFC", "RFC" -> ({ ConferenceMark(k, 18.dp) })
+                            "mine" -> ({ Icon(Icons.Filled.Star, null, Modifier.size(14.dp), tint = if (filter == k) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) })
+                            else -> null
+                        }) { filter = k }
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            if (groups.isEmpty()) EmptyState(Icons.Filled.EventBusy, "No games match", "Try another week or filter.")
             else LazyVerticalGrid(
                 if (size == WinSize.Compact) GridCells.Fixed(1) else GridCells.Adaptive(420.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(pagePadding()),
                 horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                for ((day, gs) in days) item(key = day?.toString() ?: "tbd") {
-                    GameList(gs, header = gs.first().startsAtMs?.let { dayLabel(it, long = true) } ?: "Time to be announced", detail = false) { nav.game(it.id) }
-                }
+                for ((label, gs) in groups) item(key = label.ifEmpty { "tbd" }) { GameList(gs, header = label, detail = week == "P") { nav.game(it.id) } }
             }
         }
     }
@@ -126,7 +135,7 @@ fun GamesScreen() {
 
 private class GameData(val game: Game, val detail: JSONObject, val plays: List<Play>)
 
-@OptIn(ExperimentalMaterial3Api::class)
+
 @Composable
 fun GameScreen(id: String, seasonArg: Int = -1) {
     val s = LocalSettings.current
@@ -204,65 +213,68 @@ fun GameScreen(id: String, seasonArg: Int = -1) {
 
 @Composable
 private fun GameBoard(detail: JSONObject, g: Game, onWatch: () -> Unit) {
-    val c = MaterialTheme.colorScheme
     val s = LocalSettings.current
     val sit = detail.o("situation")
     val wp = detail.o("winProbability")
     val h = wp?.d("home", 0.5)?.toFloat()
     val nav = LocalNav.current
-    Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = c.surfaceContainerLow), modifier = Modifier.fillMaxWidth()) {
+    val white = Color.White; val muted = Color.White.copy(alpha = 0.65f)
+    HeroPanel(glow = g.home.c1, glow2 = g.away.c1) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                when { g.isLive -> LiveBadge(); g.isFinal -> Tag("FINAL", c.primaryContainer, c.onPrimaryContainer); else -> Tag("SCHEDULED") }
-                Text(g.weekLabel + if (g.stage == "bowl") " · IFL Bowl" else "", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                when { g.isLive -> LiveBadge(); g.isFinal -> Tag(if (g.overtime) "Final / OT" else "Final", Color.White, Color(0xFF0B1426)); else -> Tag("Scheduled", Color.White.copy(alpha = 0.14f), white) }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) { Kicker(if (g.season > 0) "Season ${g.season}" else "", g.weekLabel, color = muted) }
+                g.conference?.let { ConferenceMark(it, 22.dp) }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 for (side in 0..2) {
                     if (side == 1) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
                             when {
                                 g.isLive -> {
                                     val q = sit?.i("quarter") ?: 0
-                                    if (q > 0) Text(qLabel(q), style = MaterialTheme.typography.titleLarge)
-                                    Text(sit?.s("clock") ?: "", style = MaterialTheme.typography.headlineSmall)
-                                    Text(situationText(sit), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                                    if (q > 0) Text(qLabel(q), style = MaterialTheme.typography.titleLarge, color = LiveRed)
+                                    Text(sit?.s("clock") ?: "", style = MaterialTheme.typography.headlineSmall, color = white)
+                                    Text(situationText(sit).uppercase(), style = MaterialTheme.typography.labelMedium, color = muted, textAlign = TextAlign.Center)
                                 }
                                 g.isFinal -> {
-                                    Text(if (g.overtime) "Final / OT" else "Final", style = MaterialTheme.typography.titleMedium)
-                                    g.startsAtMs?.let { Text(dayLabel(it), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant) }
+                                    Text(if (g.overtime) "FINAL/OT" else "FINAL", style = MaterialTheme.typography.titleLarge, color = white)
+                                    g.startsAtMs?.let { Text(dayLabel(it).uppercase(), style = MaterialTheme.typography.labelMedium, color = muted) }
                                 }
                                 else -> {
                                     val now by tickingNow()
                                     g.startsAtMs?.let {
-                                        Text(dayLabel(it), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                                        Text(fmtTime(it), style = MaterialTheme.typography.headlineSmall)
-                                        Text(countdownText(it).also { now.hashCode() }, style = MaterialTheme.typography.labelLarge, color = c.primary)
-                                    }
+                                        Text(dayLabel(it).uppercase(), style = MaterialTheme.typography.labelMedium, color = muted)
+                                        Text(fmtTime(it), style = MaterialTheme.typography.headlineSmall, color = white)
+                                        Text(countdownText(it).also { now.hashCode() }, style = MaterialTheme.typography.titleMedium, color = Gold)
+                                    } ?: Text("TBD", style = MaterialTheme.typography.headlineSmall, color = white)
                                 }
                             }
                         }
                     } else {
                         val t = if (side == 0) g.away else g.home
                         val won = g.isFinal && g.winner == t.id; val lost = g.isFinal && g.winner != null && g.winner != t.id
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable { nav.team(t.id) }) { TeamBadge(t, 72.dp) }
-                            Text(t.nickname + if (s.favId == t.id) " ★" else "", style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                            if (g.isScheduled) Text("–", style = MaterialTheme.typography.displayMedium, color = c.outline)
-                            else Text("${t.score ?: 0}", style = MaterialTheme.typography.displayMedium, fontWeight = if (won) FontWeight.Bold else FontWeight.Normal, color = if (lost) c.onSurfaceVariant else c.onSurface)
-                            Box(Modifier.height(20.dp)) { if (g.isLive && sit?.sn("possession") == t.id) Icon(Icons.Filled.SportsFootball, null, Modifier.size(18.dp), tint = c.primary) }
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Box(Modifier.clip(CircleShape).clickable { nav.team(t.id) }) { TeamBadge(t, 74.dp) }
+                            Text(t.abbr + if (s.favId == t.id) " ★" else "", style = MaterialTheme.typography.titleLarge, color = white, maxLines = 1)
+                            Text(t.nickname.uppercase(), style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1)
+                            if (g.isScheduled) Text("–", style = MaterialTheme.typography.displayMedium, color = muted)
+                            else Text("${t.score ?: 0}", style = MaterialTheme.typography.displayMedium, color = if (lost) muted else white, fontWeight = if (won) FontWeight.Black else FontWeight.Bold)
+                            Box(Modifier.height(18.dp)) { if (g.isLive && sit?.sn("possession") == t.id) Icon(Icons.Filled.SportsFootball, null, Modifier.size(16.dp), tint = Gold) }
                         }
                     }
                 }
             }
-            if (h != null) { Spacer(Modifier.height(8.dp)); WinProbBar(g.away, g.home, h, if (wp.s("basis") == "pregame") "Pregame win probability" else "Win probability") }
+            if (h != null) { Spacer(Modifier.height(8.dp)); WinProbBar(g.away, g.home, h, if (wp.s("basis") == "pregame") "Pregame win probability" else "Win probability", onDark = true) }
             val v = detail.o("venue") ?: g.venue?.let { JSONObject().put("name", it.name).put("town", it.town) }
             if (v?.sn("name") != null) Text(
-                v.s("name") + (v.sn("town")?.let { " · $it" } ?: ""), Modifier.fillMaxWidth().padding(top = 8.dp),
-                style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center,
+                (v.s("name") + (v.sn("town")?.let { " · $it" } ?: "")).uppercase(), Modifier.fillMaxWidth().padding(top = 10.dp),
+                style = MaterialTheme.typography.labelMedium, color = muted, textAlign = TextAlign.Center,
             )
-            if (!g.isScheduled) AppButton(onClick = onWatch, Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp)) {
-                Icon(if (g.isLive) Icons.Filled.LiveTv else Icons.Filled.PlayCircle, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if (g.isLive) "Watch live" else "Watch replay")
+            if (!g.isScheduled) Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+                HeroButton(if (g.isLive) "Watch live" else "Watch replay", if (g.isLive) Icons.Filled.LiveTv else Icons.Filled.PlayCircle, onWatch)
             }
         }
     }
@@ -374,7 +386,7 @@ private val PLAYER_GROUPS = listOf(
     PGroup("Returns", { it.i("kr") + it.i("pr") > 0 }, listOf("KR" to num("kr"), "KR YDS" to num("kry"), "PR" to num("pr"), "PR YDS" to num("pry")), "kry"),
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+
 private fun androidx.compose.foundation.lazy.LazyListScope.boxItems(data: GameData, side: Int, setSide: (Int) -> Unit, nav: Nav) {
     val g = data.game
     val box = data.detail.o("box")

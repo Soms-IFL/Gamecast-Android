@@ -11,9 +11,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Keeps the game alarms. For each game the user follows there is a start alarm (kickoff alert, then score tracking) and, once the game is on,
- * a chain of short "tick" alarms that refresh the score until it ends. The list is stored so alarms can be restored after a reboot.
- * Entries: {id, ms, label, kick, score}. Options: {live, final, focus}.
+ * Keeps the game alarms. Every game the user follows gets one exact alarm a little before its scheduled kickoff. When it fires, the
+ * {@link LiveService} connects to the server's live stream, so the kickoff alert, the live score and the final score go out the moment they
+ * happen on air (a game that starts late because the one before it ran long is simply waited for). If the service can't be started, the
+ * receiver falls back to checking the server every {@link #TICK_MS}.
+ * The list is stored so alarms can be restored after a reboot. Entries: {id, ms, label, kick, score}. Options: {live, final, focus}.
  */
 final class GameAlarms {
     static final String ACTION = "com.iflgamecast.app.GAME_START";
@@ -23,11 +25,14 @@ final class GameAlarms {
     private static final String KEY_LIST = "list";
     private static final String KEY_OPTS = "opts";
 
-    /** A game airs for about 7 minutes; stop following it this long after its start whatever happens. */
-    static final long FOLLOW_MS = 20 * 60_000L;
-    static final long TICK_MS = 45_000L;
+    /** Connect this long before a scheduled kickoff, so the first play is caught as it airs. */
+    static final long LEAD_MS = 90_000L;
+    /** Games air for about 8 minutes (longer in the playoffs); stop following one this long after its start whatever happens. */
+    static final long FOLLOW_MS = 25 * 60_000L;
+    /** Poll interval of the fallback used only when the live service can't run. */
+    static final long TICK_MS = 30_000L;
 
-    /** Set by the activity: true while the app is on screen (live score updates are skipped then, the app already shows them). */
+    /** Set by the activity: true while the app is on screen. */
     static volatile boolean appVisible = false;
 
     private GameAlarms() {}
@@ -44,6 +49,20 @@ final class GameAlarms {
         try { return new JSONObject(prefs(c).getString(KEY_OPTS, "{}")); } catch (Exception e) { return new JSONObject(); }
     }
 
+    static JSONArray list(Context c) {
+        try { return new JSONArray(prefs(c).getString(KEY_LIST, "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    /** The stored entry for a game, or null when the user doesn't follow it. */
+    static JSONObject entry(Context c, String id) {
+        JSONArray l = list(c);
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject o = l.optJSONObject(i);
+            if (o != null && id.equalsIgnoreCase(o.optString("id"))) return o;
+        }
+        return null;
+    }
+
     /** Replace all alarms with the given games and options. */
     static void apply(Context c, String base, JSONArray games, JSONObject opts) {
         cancelAll(c);
@@ -51,74 +70,75 @@ final class GameAlarms {
         scheduleStored(c);
     }
 
+    /** Arms every stored game. A game that is already on (or about to be) gets an alarm right away, which starts the live service. */
     static void scheduleStored(Context c) {
-        try {
-            JSONArray list = new JSONArray(prefs(c).getString(KEY_LIST, "[]"));
-            long now = System.currentTimeMillis();
-            for (int i = 0; i < list.length(); i++) {
-                JSONObject o = list.getJSONObject(i);
-                long ms = o.getLong("ms");
-                String id = o.getString("id"), label = o.optString("label", "");
-                boolean kick = o.optBoolean("kick", true), score = o.optBoolean("score", false);
-                if (ms > now - 60_000) schedule(c, id, label, ms, kick, score);
-                else if (score && now < ms + FOLLOW_MS) scheduleTick(c, id, label, ms, kick, score, now + 3_000);   // already on air (or just restored after a reboot): follow it
-            }
-        } catch (Exception ignored) { }
+        JSONArray l = list(c);
+        long now = System.currentTimeMillis();
+        boolean soon = false;
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject o = l.optJSONObject(i);
+            if (o == null) continue;
+            long ms = o.optLong("ms");
+            String id = o.optString("id"), label = o.optString("label", "");
+            if (ms - LEAD_MS > now) schedule(c, id, label, ms);
+            else if (now < ms + FOLLOW_MS) soon = true;
+        }
+        if (soon) set(c, pending(c, ACTION, "now", "", 0L), now + 1_000L);
     }
 
     static void cancelAll(Context c) {
-        try {
-            AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-            JSONArray list = new JSONArray(prefs(c).getString(KEY_LIST, "[]"));
-            for (int i = 0; i < list.length(); i++) {
-                JSONObject o = list.getJSONObject(i);
-                String id = o.getString("id"), label = o.optString("label", "");
-                long ms = o.getLong("ms");
-                boolean kick = o.optBoolean("kick", true), score = o.optBoolean("score", false);
-                am.cancel(pending(c, ACTION, id, label, ms, kick, score));
-                am.cancel(pending(c, ACTION_TICK, id, label, ms, kick, score));
-            }
-        } catch (Exception ignored) { }
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        JSONArray l = list(c);
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject o = l.optJSONObject(i);
+            if (o == null) continue;
+            String id = o.optString("id");
+            am.cancel(pending(c, ACTION, id, "", 0L));
+            am.cancel(pending(c, ACTION_TICK, id, "", 0L));
+        }
+        am.cancel(pending(c, ACTION, "now", "", 0L));
         prefs(c).edit().putString(KEY_LIST, "[]").apply();
     }
 
+    /** Exact alarms are what keeps alerts on time. Android 13+ grants them to this app at install (USE_EXACT_ALARM); 12 asks the user. */
     static boolean canExact(Context c) {
         if (Build.VERSION.SDK_INT < 31) return true;
         return ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms();
     }
 
     /** A game moved to a new time: re-arm its alarm and remember the new time, so a reboot restores the right one. */
-    static void reschedule(Context c, String id, String label, long ms, boolean kick, boolean score) {
+    static void reschedule(Context c, String id, long ms) {
+        JSONArray l = list(c);
+        String label = "";
         try {
-            JSONArray list = new JSONArray(prefs(c).getString(KEY_LIST, "[]"));
-            for (int i = 0; i < list.length(); i++) {
-                JSONObject o = list.getJSONObject(i);
-                if (id.equals(o.optString("id"))) o.put("ms", ms);
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject o = l.getJSONObject(i);
+                if (id.equalsIgnoreCase(o.optString("id"))) { o.put("ms", ms); label = o.optString("label", ""); }
             }
-            prefs(c).edit().putString(KEY_LIST, list.toString()).apply();
+            prefs(c).edit().putString(KEY_LIST, l.toString()).apply();
         } catch (Exception ignored) { }
-        schedule(c, id, label, ms, kick, score);
+        schedule(c, id, label, ms);
     }
 
-    static void schedule(Context c, String id, String label, long ms, boolean kick, boolean score) {
-        set(c, pending(c, ACTION, id, label, ms, kick, score), ms);
+    static void schedule(Context c, String id, String label, long ms) {
+        set(c, pending(c, ACTION, id, label, ms), Math.max(System.currentTimeMillis() + 1_000L, ms - LEAD_MS));
     }
 
-    /** The next score refresh for a game that is on (or about to be). */
-    static void scheduleTick(Context c, String id, String label, long startMs, boolean kick, boolean score, long at) {
-        set(c, pending(c, ACTION_TICK, id, label, startMs, kick, score), at);
+    /** The fallback's next check of a game that is on (or about to be). */
+    static void scheduleTick(Context c, String id, String label, long startMs, long at) {
+        set(c, pending(c, ACTION_TICK, id, label, startMs), at);
     }
 
     private static void set(Context c, PendingIntent pi, long at) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (canExact(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);   // inexact: may arrive a few minutes late
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);   // inexact: may arrive late
     }
 
-    /** The same PendingIntent (same request code and extras) is rebuilt to cancel or replace an alarm. */
-    private static PendingIntent pending(Context c, String action, String id, String label, long ms, boolean kick, boolean score) {
+    /** The same PendingIntent (same request code) is rebuilt to cancel or replace an alarm. */
+    private static PendingIntent pending(Context c, String action, String id, String label, long ms) {
         Intent i = new Intent(c, GameAlarmReceiver.class).setAction(action);
-        i.putExtra("id", id).putExtra("label", label).putExtra("ms", ms).putExtra("kick", kick).putExtra("score", score);
+        i.putExtra("id", id).putExtra("label", label).putExtra("ms", ms);
         int code = (action.equals(ACTION_TICK) ? "tick:" : "start:").concat(id).hashCode();
         return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }

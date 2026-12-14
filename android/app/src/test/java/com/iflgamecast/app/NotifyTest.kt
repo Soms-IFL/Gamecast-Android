@@ -87,7 +87,7 @@ class NotifyTest {
     }
 
     @Test fun limitsTheNumberOfAlarms() {
-        val many = (1..60).map { g("G$it", "MON", "ARG", at = now + it * 60_000L) }
-        assertEquals(40, NotifyPlan.plan(many, opts(), now).size)
+        val many = (1..150).map { g("G$it", "MON", "ARG", at = now + it * 60_000L) }
+        assertEquals(120, NotifyPlan.plan(many, opts(), now).size)
     }
 }

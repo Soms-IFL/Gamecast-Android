@@ -95,9 +95,9 @@ fun NotificationOptionsSection(s: AppSettings, teams: List<Team>) {
         // ---- which alerts
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Alerts", style = MaterialTheme.typography.titleSmall)
-            ToggleRow("Kickoff", "A heads-up when a game starts", s.notifyKickoff) { s.changeNotifyKickoff(it) }
-            ToggleRow("Live score", "One quiet notification that keeps the score and clock up to date while the game is on", s.notifyLive) { s.changeNotifyLive(it) }
-            ToggleRow("Final score", "The result as soon as the game ends", s.notifyFinal) { s.changeNotifyFinal(it) }
+            ToggleRow("Kickoff", "A heads-up the moment a game goes on air (even if the game before it ran long)", s.notifyKickoff) { s.changeNotifyKickoff(it) }
+            ToggleRow("Live score", "One quiet notification that follows the live broadcast and updates after every play", s.notifyLive) { s.changeNotifyLive(it) }
+            ToggleRow("Final score", "The result the moment the game ends", s.notifyFinal) { s.changeNotifyFinal(it) }
         }
 
         // ---- whose scores
