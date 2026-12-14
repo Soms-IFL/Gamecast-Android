@@ -342,7 +342,7 @@ fun PageTitle(title: String, vararg kicker: String, trailing: (@Composable () ->
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             if (kicker.isNotEmpty()) Kicker(*kicker)
-            Text(title.uppercase(), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title.uppercase(), style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()
     }

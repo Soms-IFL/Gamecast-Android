@@ -353,7 +353,7 @@ private fun TeamsList() {
         Column(Modifier.fillMaxSize()) {
             ConferenceFilter(split, sel) { sel = it }
             LazyVerticalGrid(
-                GridCells.Adaptive(168.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pagePadding(), end = pagePadding(), bottom = 24.dp, top = 4.dp),
+                GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pagePadding(), end = pagePadding(), bottom = 24.dp, top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 for ((name, list) in groups) {

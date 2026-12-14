@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -359,17 +360,17 @@ private fun Headlines(stories: List<Story>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalPager(pager, pageSpacing = 12.dp) { i ->
             val st = stories[i]
-            HeroPanel(Modifier.height(190.dp), glow = st.team.c1, glow2 = st.team.c2.copy(alpha = 0.5f)) {
+            HeroPanel(Modifier.heightIn(min = 200.dp), glow = st.team.c1, glow2 = st.team.c2.copy(alpha = 0.5f)) {
                 // the crest, big and cropped at the right edge, like the site's story art
                 Box(Modifier.align(Alignment.CenterEnd).offset(x = 26.dp).graphicsLayer { alpha = 0.95f }) { TeamBadge(st.team, 150.dp) }
-                Column(Modifier.fillMaxHeight().fillMaxWidth(0.72f).padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth(0.72f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             st.team.conference?.let { ConferenceMark(it, 18.dp); Spacer(Modifier.width(6.dp)) }
                             Kicker(st.team.city, st.tag, color = Color.White.copy(alpha = 0.75f))
                         }
-                        Text(st.title.uppercase(), style = MaterialTheme.typography.headlineSmall, fontSize = 22.sp, lineHeight = 24.sp, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(st.body, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(st.title.uppercase(), style = MaterialTheme.typography.headlineSmall, fontSize = 22.sp, lineHeight = 25.sp, color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(st.body, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                     HeroButton(st.action, if (st.gameId != null) Icons.Filled.PlayArrow else null) {
                         when {

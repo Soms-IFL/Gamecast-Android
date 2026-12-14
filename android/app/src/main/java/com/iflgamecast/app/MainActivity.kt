@@ -61,6 +61,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -190,46 +197,63 @@ private fun NavLabel(text: String) {
     }
 }
 
-private fun NavHostController.goTop(route: String) {
+/**
+ * Switches to a tab. A tab's pages are kept while you're elsewhere and brought back when you return, unless [fresh]: then the tab starts
+ * over (used after switching season, so a tab doesn't come back showing a page of the season you left).
+ */
+private fun NavHostController.goTop(route: String, fresh: Boolean = false) {
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(graph.findStartDestination().id) { saveState = !fresh }
         launchSingleTop = true
-        restoreState = true
+        restoreState = !fresh
     }
 }
 
-/** The navy header: the IFL crest and wordmark (or back + title on detail screens), the season chip and settings. */
+/** Height of the header bar below the status bar (the part that slides away while scrolling down). */
+private val HeaderBarHeight = 60.dp
+
+/**
+ * The navy header: the status-bar strip (always shown) and below it the bar with the IFL crest and wordmark (or back + title on detail
+ * screens), the season chip and settings. [shown] is how much of the bar is visible, 0..1: it slides up as you scroll down and back
+ * as you scroll up. Its text ignores very large system font sizes so the wordmark and chip always fit.
+ */
 @Composable
-private fun Header(top: Boolean, title: String, onBack: () -> Unit, onSeasons: () -> Unit, onSettings: () -> Unit) {
+private fun Header(top: Boolean, title: String, shown: Float, onBack: () -> Unit, onSeasons: () -> Unit, onSettings: () -> Unit) {
     val s = LocalSettings.current
     val c = MaterialTheme.colorScheme
+    val d = LocalDensity.current
     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(TopBarColor, Color(0xFF0B1730)))).windowInsetsPadding(WindowInsets.statusBars)) {
-        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (top) {
-                Image(painterResource(R.drawable.ifl_logo), "IFL", Modifier.padding(start = 8.dp, end = 10.dp).height(38.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("IFL GAMECAST", style = MaterialTheme.typography.titleLarge, fontSize = 21.sp, color = Color.White, maxLines = 1)
-                    Text("INTERNATIONAL FOOTBALL LEAGUE", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, color = Color.White.copy(alpha = 0.6f), maxLines = 1)
+        Box(Modifier.fillMaxWidth().height(HeaderBarHeight * shown).clipToBounds()) {
+            CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1f))) {
+                Column(Modifier.fillMaxWidth().requiredHeight(HeaderBarHeight).align(Alignment.BottomStart)) {
+                    Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (top) {
+                            Image(painterResource(R.drawable.ifl_logo), "IFL", Modifier.padding(start = 8.dp, end = 10.dp).height(38.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("IFL GAMECAST", style = MaterialTheme.typography.titleLarge, fontSize = 20.sp, color = Color.White, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                Text("INTERNATIONAL FOOTBALL LEAGUE", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, letterSpacing = 0.2.sp, color = Color.White.copy(alpha = 0.6f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else {
+                            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                            Text(title.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        // season chip: a trophy for the current season, "S3" (highlighted) while browsing an archived one
+                        val archived = s.season != null
+                        Row(
+                            Modifier.clip(PillShape).background(if (archived) c.primary else Color.White.copy(alpha = 0.1f))
+                                .border(1.dp, Color.White.copy(alpha = if (archived) 0f else 0.15f), PillShape)
+                                .clickable(onClick = onSeasons).padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.EmojiEvents, if (archived) "Season ${s.season}. Choose season" else "Choose season", Modifier.size(16.dp), tint = if (archived) c.onPrimary else Gold)
+                            if (archived) { Spacer(Modifier.width(4.dp)); Text("S${s.season}", style = MaterialTheme.typography.labelMedium, color = c.onPrimary) }
+                        }
+                        IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings", tint = Color.White) }
+                    }
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(Brush.horizontalGradient(listOf(c.primary, c.primary.copy(alpha = 0.2f), Color.Transparent))))
                 }
-            } else {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
-                Text(title.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            // season chip: the current season, or the archived one being browsed (highlighted)
-            val archived = s.season != null
-            Row(
-                Modifier.clip(PillShape).background(if (archived) c.primary else Color.White.copy(alpha = 0.1f))
-                    .border(1.dp, Color.White.copy(alpha = if (archived) 0f else 0.15f), PillShape)
-                    .clickable(onClick = onSeasons).padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.EmojiEvents, null, Modifier.size(14.dp), tint = if (archived) c.onPrimary else Gold)
-                Spacer(Modifier.width(6.dp))
-                Text(if (archived) "S${s.season}" else "SEASONS", style = MaterialTheme.typography.labelMedium, color = if (archived) c.onPrimary else Color.White)
-            }
-            IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings", tint = Color.White) }
         }
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Brush.horizontalGradient(listOf(c.primary, c.primary.copy(alpha = 0.2f), Color.Transparent))))
     }
 }
 
@@ -239,7 +263,8 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
     val chrome = remember { Chrome() }
     val seed = if (settings.favColor != 0) settings.favColor else DEFAULT_SEED
 
-    CompositionLocalProvider(LocalSettings provides settings, LocalChrome provides chrome) {
+    val sysDensity = LocalDensity.current
+    CompositionLocalProvider(LocalSettings provides settings, LocalChrome provides chrome, LocalDensity provides Density(sysDensity.density, minOf(sysDensity.fontScale, 1.15f))) {
         IflTheme(seed, settings.theme) {
             val dark = isDark(settings.theme)
             val view = LocalView.current
@@ -256,20 +281,24 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
             var showSeasons by remember { mutableStateOf(false) }
             var playerId by remember { mutableStateOf<String?>(null) }
 
+            // the season the kept tab pages belong to; after a season switch the tabs start over
+            val tabsSeason = remember { arrayOf(settings.season) }
+            val go: (String) -> Unit = { r -> val fresh = settings.season != tabsSeason[0]; tabsSeason[0] = settings.season; navController.goTop(r, fresh) }
             val nav = remember(navController) {
                 Nav(
-                    game = { navController.navigate(gameRoute(it)) },
+                    // links name the season being browsed (0 = current), so a kept page never switches season under you
+                    game = { navController.navigate(gameRoute(it, settings.season ?: 0)) },
                     team = { navController.navigate("team/$it") },
-                    watch = { navController.navigate(watchRoute(it)) },
+                    watch = { navController.navigate(watchRoute(it, settings.season ?: 0)) },
                     gameIn = { id, season -> navController.navigate(gameRoute(id, season)) },
                     watchAt = { id, season, play -> navController.navigate(watchRoute(id, season, play)) },
                     player = { playerId = it },
                     settings = { showSettings = true },
                     seasons = { showSeasons = true },
                     timeline = { navController.navigate("timeline") },
-                    toGames = { navController.goTop("scores") },
-                    toStandings = { navController.goTop("league") },
-                    toClubs = { navController.goTop("clubs") },
+                    toGames = { go("scores") },
+                    toStandings = { go("league") },
+                    toClubs = { go("clubs") },
                 )
             }
 
@@ -294,6 +323,20 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
             val top = DESTS.any { it.route == route }
             val tab = tabOf(route)
 
+            // the header bar slides away while a page scrolls down and comes back as soon as it scrolls up (it's back on every new page)
+            val density = LocalDensity.current
+            val barPx = with(density) { HeaderBarHeight.toPx() }
+            val barOffset = remember { mutableFloatStateOf(0f) }          // 0 = shown, -barPx = hidden
+            LaunchedEffect(route) { barOffset.floatValue = 0f }
+            val collapse = remember(barPx) {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        barOffset.floatValue = (barOffset.floatValue + available.y).coerceIn(-barPx, 0f)
+                        return Offset.Zero
+                    }
+                }
+            }
+
             CompositionLocalProvider(LocalNav provides nav) {
                 BoxWithConstraints(Modifier.background(MaterialTheme.colorScheme.background)) {
                     val wide = maxWidth >= 600.dp
@@ -307,7 +350,7 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 for (d in DESTS) NavigationRailItem(
-                                    selected = tab == d.route, onClick = { navController.goTop(d.route) }, colors = itemColors,
+                                    selected = tab == d.route, onClick = { go(d.route) }, colors = itemColors,
                                     icon = { Icon(if (tab == d.route) d.icon else d.iconOff, d.label) }, label = { NavLabel(d.label) },
                                 )
                             }
@@ -317,7 +360,7 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
                             topBar = {
                                 if (!chrome.fullscreen) Column {
                                     Header(
-                                        top, when (route) { "timeline" -> "Timeline"; else -> chrome.detailTitle },
+                                        top, when (route) { "timeline" -> "Timeline"; else -> chrome.detailTitle }, 1f + barOffset.floatValue / barPx,
                                         onBack = { navController.popBackStack() }, onSeasons = { showSeasons = true }, onSettings = { showSettings = true },
                                     )
                                     UpdateBanner(settings) { showSettings = true }
@@ -333,7 +376,7 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
                                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         for (d in DESTS) NavigationBarItem(
-                                            selected = tab == d.route, onClick = { navController.goTop(d.route) }, colors = itemColors,
+                                            selected = tab == d.route, onClick = { go(d.route) }, colors = itemColors,
                                             icon = { Icon(if (tab == d.route) d.icon else d.iconOff, d.label) }, label = { NavLabel(d.label) },
                                         )
                                     }
@@ -341,7 +384,7 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
                             },
                             containerColor = MaterialTheme.colorScheme.background,
                         ) { padding ->
-                            BoxWithConstraints(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            BoxWithConstraints(Modifier.padding(padding).fillMaxSize().nestedScroll(collapse), contentAlignment = Alignment.TopCenter) {
                                 CompositionLocalProvider(LocalWinSize provides winSizeFor(maxWidth)) {
                                     Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
                                         NavHost(navController, startDestination = "home", modifier = Modifier.fillMaxSize()) {
@@ -369,7 +412,7 @@ fun IflRoot(settings: AppSettings, pendingRoute: String?, onConsumed: () -> Unit
                 if (showSettings) SettingsSheet { showSettings = false }
                 if (showSeasons) SeasonSheet(onDismiss = { showSeasons = false }) {
                     showSeasons = false
-                    navController.goTop("home")
+                    go("home")
                 }
                 playerId?.let { pid ->
                     PlayerSheet(pid, onDismiss = { playerId = null }) { teamId -> playerId = null; navController.navigate("team/$teamId") }
