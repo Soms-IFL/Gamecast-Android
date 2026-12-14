@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-13
+
+### Fixed
+- **"Unknown endpoint" on some club pages:** the server's `GET /api/v1/teams/{id}` only accepts three-letter ids, so Fillmore Park (`OC1`),
+  Bordenville (`OE1`), Syndicate (`OE2`) and Mt. Lebanon (`RE2`) failed to open. Their pages are now built from the teams list, the
+  standings, the club's games and the season's rosters and injuries.
+
 ## [1.0.0] - 2026-12-13
 
 The first full release: the app rebuilt for the Season 5 Gamecast (two conferences, 24 clubs), with notifications that keep pace with the broadcast.
