@@ -5,6 +5,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
+The first full release: the app rebuilt for the Season 5 Gamecast (two conferences, 24 clubs), with notifications that keep pace with the broadcast.
+
+### Changed
+- **New design:** the look of the Season 5 site. Navy pages and panels (cool grey in light mode), a blue accent (or your club's colour),
+  bold italic headings, club crests shown as they are, rounded panels and pill controls.
+- **New sections:** Home, Scores, League, Stats and Clubs.
+  - **Home:** the live game (or the next one, with a countdown), a headlines carousel written from the latest results, streaks and
+    champions, a panel per conference with every club's crest by division, your club's title chances, coming up and latest results.
+  - **Scores:** week pills (a red dot marks a week with a game on), filters for All / OFC / RFC / My club, playoff games grouped by round.
+  - **League:** standings by division or by conference (playoff seeds marked), a bracket per conference (1 v 4, 2 v 3, conference title)
+    ending in the IFL Bowl, and title odds.
+  - **Clubs:** all clubs by conference and division, plus retired players.
+- **Notifications are in sync with the broadcast.** Alerts use exact alarms (granted at install on Android 13+), and from just before
+  a followed game's kickoff the app follows the server's live stream: the kickoff alert goes out when the game actually starts (even if
+  the game before it ran long), the live score updates after every play, and the final arrives as the game ends. Previously alerts could
+  be minutes late and the live score was refreshed only every 45 seconds (less often while the phone slept).
+
+### Added
+- **Season 5 support:** the OFC and RFC conferences, conference playoff rounds, club ids that differ from their abbreviation (Fillmore Park
+  is `OC1` but shows as FPF), and per-game simulation versions. The bundled game engine is the site's new one, so Season 5 games replay
+  exactly as they aired (checked against the server's results).
+- **Playoff odds for the new bracket:** chances to make the playoffs, win the conference, reach the IFL Bowl and win it.
+- **Timeline:** the league's story: the founding eight, every champion (with the Bowl to replay), the split, and the season in progress.
+
 ## [0.4.3-alpha] - 2026-12-11
 
 ### Fixed
