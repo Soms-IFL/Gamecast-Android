@@ -398,7 +398,7 @@ fun TeamScreen(id: String) {
     val s = LocalSettings.current
     val nav = LocalNav.current
     val ctx = LocalContext.current.applicationContext
-    val loader = rememberLoad(id, s.season, s.base, staleFirst = true) { Api.v1("teams/$id", s.season) }
+    val loader = rememberLoad(id, s.season, s.base, staleFirst = true) { loadTeam(id, s.season) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val st = loader.state.value
     SetTitle((st as? Load.Ok)?.v?.s("name") ?: "Club")
