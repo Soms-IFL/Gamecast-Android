@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-13
+
+### Changed
+- **The header hides while you scroll:** the top bar slides away as a page scrolls down and comes back as soon as it scrolls up.
+- **README** rewritten for the redesigned app.
+
+### Fixed
+- **Cropped text:** the header wordmark ("IFL GAMECAST"), page titles ("LEAGUE HO…") and the headline cards' titles and buttons were cut off,
+  especially with a large system font size. Titles can now wrap, cards grow to fit, the season chip is a compact trophy, and very large
+  font sizes are capped at 115% so the condensed type fits its boxes. Clubs shows two columns on phones again.
+- **"No game P-SF1 in season 5":** after watching an archived season's replay, switching back to the current season and opening Scores
+  reopened that replay as a current-season game. Game and replay links now carry their season, and tabs start over after a season switch.
+
 ## [1.0.1] - 2026-12-13
 
 ### Fixed
