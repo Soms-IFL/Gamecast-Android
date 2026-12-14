@@ -33,6 +33,7 @@ Download the latest APK from [Releases](https://github.com/Soms-IFL/Gamecast-And
   game's kickoff a foreground service follows the server's live stream (`/api/v1/games/live/stream`), so the kickoff alert arrives when the
   game actually starts, the live score updates after every play and the final score arrives as the game ends. Scores can follow every
   game you picked or just one club. Alarms are restored after a reboot.
+- **Your own server:** point the app at any Gamecast server in Settings. https works anywhere; plain http is accepted for a server on this device or network (localhost, 192.168.x.x, 10.x.x.x, the emulator's 10.0.2.2). "Use official server" switches back.
 - **Updates:** checks this repository's GitHub releases and can download (checksum-verified) and install a newer version from Settings.
 - **Tablets and foldables:** navigation rail and two-pane Home, Game, Club and viewer layouts.
 - **Speed:** requests run in parallel, responses are cached (slow-changing ones on disk, shown at once on the next launch), crests are
@@ -90,4 +91,4 @@ android/
   replace `engine.js` the same way; each game's `simVersion` picks the rules it was played under.
 - The server's `GET /api/v1/teams/{id}` only accepts three-letter ids, so four Season 5 clubs (`OC1`, `OE1`, `OE2`, `RE2`) get their club
   page assembled from other endpoints.
-- Server addresses must be `https`.
+- Server addresses must be `https`, except plain `http` for localhost and private-network addresses (the app refuses http for anything else).

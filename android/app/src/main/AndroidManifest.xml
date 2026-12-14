@@ -22,7 +22,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="IFL Gamecast"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.IFL">
 
         <activity

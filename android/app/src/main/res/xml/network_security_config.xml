@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app only ever uses plain http for a server on this device or network: Api.problemWith refuses http for any other address
+     (and the update check and downloads are hard-coded to https). Android can't express "private addresses only" here, so the
+     platform-level switch is on and the app enforces the limit. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

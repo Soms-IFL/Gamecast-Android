@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-14
+
+### Added
+- **Local servers over http:** the server address can now be a plain `http` server on your own device or network: `localhost`, `127.x`,
+  `192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, `*.local`, or `10.0.2.2` (how the Android emulator reaches your computer). A bare local
+  address such as `192.168.1.20:3000` is completed with `http://`; everything else still defaults to `https`. Plain http is refused for
+  any other address, and the update check and downloads always use https.
+- **Use official server:** a button in Settings → Server that switches back to the official Gamecast server
+  (`https://iflgamecast.colebolebole.xyz`). Settings also says which server you are on.
+
 ## [1.0.2] - 2026-12-13
 
 ### Changed

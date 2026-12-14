@@ -265,10 +265,16 @@ fun SettingsSheet(onDismiss: () -> Unit) {
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CaptionHeader("Server")
-                OutlinedTextField(baseText, { baseText = it }, Modifier.fillMaxWidth(), label = { Text("Gamecast server address") }, singleLine = true)
+                val official = Api.DEFAULT_BASE
+                val onOfficial = s.base == official
+                Text(if (onOfficial) "Using the official IFL Gamecast server." else "Using a custom server: ${s.base}", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(baseText, { baseText = it }, Modifier.fillMaxWidth(), label = { Text("Gamecast server address") }, singleLine = true,
+                    placeholder = { Text("e.g. http://192.168.1.20:3000") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(onClick = {
                         val v = Api.normalize(baseText)
+                        val problem = Api.problemWith(v)
+                        if (problem != null) { toast(problem); return@AppButton }
                         val old = Api.base
                         scope.launch {
                             try {
@@ -280,9 +286,15 @@ fun SettingsSheet(onDismiss: () -> Unit) {
                             }
                         }
                     }) { Text("Save & test") }
-                    TextButton(onClick = { s.resetBase(); baseText = s.base; toast("Server address reset") }) { Text("Reset") }
+                    AppOutlinedButton(onClick = { s.resetBase(); baseText = s.base; toast("Back on the official server") }, enabled = !onOfficial || baseText != official) {
+                        Text("Use official server")
+                    }
                 }
-                Text("The app reads /api/v1 on this server (read-only, no key needed).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "The app reads /api/v1 on this server (read-only, no key needed). Use https for a public server. Plain http works for a server on this device " +
+                        "or your own network: localhost, 192.168.x.x, 10.x.x.x (the Android emulator reaches your computer at 10.0.2.2).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             AppButton(onClick = onDismiss, Modifier.fillMaxWidth()) { Text("Done") }
         }

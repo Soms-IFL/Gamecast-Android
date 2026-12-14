@@ -95,11 +95,37 @@ object Api {
 
     private fun parse(text: String): JSONObject = try { JSONObject(text) } catch (e: Exception) { throw ApiException(0, "Unexpected response from the server.") }
 
+    /**
+     * Tidies a typed server address. A bare host gets https, except a local one (localhost, 127.x, 10.x, 192.168.x, 172.16-31.x, 10.0.2.2,
+     * *.local), which gets http because a development server on your own machine or network rarely has a certificate.
+     */
     fun normalize(raw: String): String {
         var v = raw.trim().trimEnd('/')
         if (v.endsWith("/api/v1")) v = v.removeSuffix("/api/v1").trimEnd('/')
-        if (v.isNotEmpty() && !v.startsWith("http://") && !v.startsWith("https://")) v = "https://$v"
+        if (v.isNotEmpty() && !v.startsWith("http://", true) && !v.startsWith("https://", true)) v = (if (isLocalHost(hostOf(v))) "http://" else "https://") + v
         return v
+    }
+
+    private fun hostOf(addr: String): String {
+        val rest = addr.substringAfter("://")
+        val authority = rest.substringBefore('/').substringAfterLast('@')
+        return if (authority.startsWith("[")) authority.substringAfter('[').substringBefore(']') else authority.substringBefore(':')
+    }
+
+    /** True for addresses that only exist on your own device or network: where plain http is allowed. */
+    fun isLocalHost(host: String): Boolean {
+        val h = host.lowercase()
+        if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h == "::1" || h == "[::1]") return true
+        val p = h.split('.').mapNotNull { it.toIntOrNull() }
+        if (p.size != 4 || h.split('.').size != 4 || p.any { it !in 0..255 }) return false
+        return p[0] == 127 || p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31) || (p[0] == 169 && p[1] == 254)
+    }
+
+    /** Null when [addr] is acceptable, otherwise what to tell the user: https for anything but a local server. */
+    fun problemWith(addr: String): String? = when {
+        addr.isEmpty() -> "Enter a server address."
+        addr.startsWith("http://", true) && !isLocalHost(hostOf(addr)) -> "Plain http is only allowed for localhost and private-network addresses. Use https for this server."
+        else -> null
     }
 
     private fun query(params: Array<out Pair<String, Any?>>): String {
