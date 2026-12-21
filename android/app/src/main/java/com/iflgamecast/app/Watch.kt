@@ -228,10 +228,11 @@ private class VState(val sim: SimData, val g: Game, val live: Boolean, val rd: R
     }
 
     fun playPause() { if (done) restart() else paused = !paused }
-    fun restart() { vt.floatValue = 0f; paused = true }
+    /** "Replay" / "Watch again": back to kickoff and playing. */
+    fun restart() { vt.floatValue = 0f; paused = false }
     fun skipEnd() { vt.floatValue = sim.totalMs }
     /** Jump to the moment after [k] plays have finished (0 = kickoff). Forward and backward both work: the picture is drawn from the playhead. */
-    fun seekToPlay(k: Int) { vt.floatValue = if (k <= 0) 0f else sim.events[(k - 1).coerceAtMost(n - 1)].endAct }
+    fun seekToPlay(k: Int) { vt.floatValue = if (k <= 0 || n == 0) 0f else sim.events[(k - 1).coerceAtMost(n - 1)].endAct }
 
     /** Back one play: to the start of the play in progress, or to the one before it if we're between plays. */
     fun prev() { val i = idx.value; seekToPlay(if (begun.value >= 0) i else i - 1) }
@@ -330,7 +331,7 @@ private fun Viewer(g: Game, rd: ReplayData, startPlay: Int = -1) {
             items(count - from, key = { count - 1 - it }) { k ->
                 val ev = v.sim.events[count - 1 - k]
                 // replays: tap a play to jump back to it
-                Box(if (v.live) Modifier else Modifier.clip(RoundedCornerShape(4.dp)).clickable { v.seekToPlay(count - 1 - k); v.paused = true }) { PlayItem(playFromEvent(ev, count - k), g) }
+                Box(if (v.live) Modifier else Modifier.clip(RoundedCornerShape(4.dp)).clickable { v.seekToPlay(count - 1 - k); v.paused = true }) { PlayItem(playFromEvent(ev, count - k, g), g) }
             }
         }
         if (size == WinSize.Expanded) {
@@ -345,9 +346,10 @@ private fun Viewer(g: Game, rd: ReplayData, startPlay: Int = -1) {
     }
 }
 
-private fun playFromEvent(ev: SimEvent, n: Int) = Play(
+// scoringTeam is a team id, as in the API's plays: PlayItem matches it against the game's teams to tint the row in the scorer's colour
+private fun playFromEvent(ev: SimEvent, n: Int, g: Game) = Play(
     n = n, kind = ev.kind, quarter = ev.pre.qtr, clock = fmtClock(ev.pre.clock), situation = ev.preText.ifEmpty { null }, text = ev.text, tags = ev.tags,
-    banner = ev.banner, scoringTeam = when (ev.scoring) { 0 -> "home"; 1 -> "away"; else -> null }, homeScore = ev.post.scoreHome, awayScore = ev.post.scoreAway,
+    banner = ev.banner, scoringTeam = when (ev.scoring) { 0 -> g.home.id; 1 -> g.away.id; else -> null }, homeScore = ev.post.scoreHome, awayScore = ev.post.scoreAway,
 )
 
 /* ---------------------------------------------------------------- scoreboard, text, controls */

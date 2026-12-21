@@ -162,11 +162,13 @@ fun LeagueScreen() {
         }
     }
     var mode by rememberSaveable { mutableIntStateOf(0) }
-    var conf by rememberSaveable { mutableStateOf("all") }
+    var confSel by rememberSaveable { mutableStateOf("all") }
     LoadView(loader) { ld ->
         val d = ld.standings
         val divisions = d.a("divisions").mapObjs { it }
         val split = divisions.any { conferenceOfDivision(it.s("name"), it.sn("conference")) != null }
+        // a conference picked in a two-conference season means nothing before the split (and its pill is gone there)
+        val conf = if (split) confSel else "all"
         val seedObjs = d.o("playoffs")?.a("seeds")?.mapObjs { it }.orEmpty()
         val seeds = seedObjs.associate { it.s("id") to it.i("seed") }
         val size = LocalWinSize.current
@@ -176,7 +178,7 @@ fun LeagueScreen() {
                 PageTitle("Standings", "Season ${d.i("season")}", "${d.i("regularSeasonGamesPlayed")} of ${d.i("regularSeasonGames")} games played")
             }
             EqualTabs(listOf("Divisions", "Conference", "Playoffs", "Odds"), mode) { mode = it }
-            if (mode != 3) ConferenceFilter(split, conf) { conf = it }
+            if (mode != 3) ConferenceFilter(split, conf) { confSel = it }
             LazyVerticalGrid(
                 if (size == WinSize.Compact || mode != 0) GridCells.Fixed(1) else GridCells.Adaptive(420.dp), Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = pagePadding(), end = pagePadding(), bottom = 24.dp, top = 4.dp),
@@ -348,10 +350,11 @@ private fun TeamsList() {
     var sel by rememberSaveable { mutableStateOf("all") }
     LoadView(loader) { teams ->
         val split = teams.any { it.conference != null }
-        val shown = teams.filter { sel == "all" || it.conference == sel || (sel == "mine" && it.team.id == s.favId) }
+        val active = if (split) sel else "all"          // no conference pills before the split, so a saved conference mustn't empty the list
+        val shown = teams.filter { active == "all" || it.conference == active }
         val groups = shown.groupBy { it.division }.toSortedMap(compareBy({ name -> CONFERENCES.indexOfFirst { name.startsWith(it.id) } }, { divisionRank(it) }, { it }))
         Column(Modifier.fillMaxSize()) {
-            ConferenceFilter(split, sel) { sel = it }
+            ConferenceFilter(split, active) { sel = it }
             LazyVerticalGrid(
                 GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pagePadding(), end = pagePadding(), bottom = 24.dp, top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),

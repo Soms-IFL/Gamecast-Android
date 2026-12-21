@@ -188,7 +188,7 @@ class LiveService : Service() {
                 val nextFollowed = next != null && entry(next.s("id")) != null && next.s("id") !in done
                 val startMs = next?.let { if (it.isNull("startsAtMs")) null else it.optLong("startsAtMs") }
                 if (nextFollowed && startMs != null && startMs - now <= WAIT_MS) {
-                    updateFg(waiting("Up next: ${next.o("away")?.s("abbr")} @ ${next.o("home")?.s("abbr")} · ${fmtTime(startMs)}"))
+                    updateFg(waiting("Up next: ${next.obj("away").s("abbr")} @ ${next.obj("home").s("abbr")} · ${fmtTime(startMs)}"))
                     return false
                 }
                 return true

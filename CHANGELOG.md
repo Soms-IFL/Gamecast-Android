@@ -5,6 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-21
+
+### Fixed
+- **Empty Scores, Standings and Clubs pages:** with the OFC, RFC or "My club" filter picked, switching to a season before the conference
+  split (or clearing your club) hid every game or club, and the filter buttons were gone so it couldn't be undone. A filter that no longer
+  applies now falls back to showing everything.
+- **Viewer play-by-play:** scoring plays are tinted in the scoring team's colour again.
+- **"Watch again" / "Replay"** now start the replay from kickoff instead of waiting for another tap on Play.
+- **Viewer crash** when a replay link pointed at a play in a game with no plays.
+- **Kickoff alerts for games you no longer follow:** a leftover alarm could still send one when the backup polling path handled it.
+- **Update check:** numbered pre-releases are compared as numbers (`alpha.10` is newer than `alpha.9`).
+- Reopening the app after Android had closed it in the background no longer jumps back to the game from the notification that opened it.
+- The "Up next" notification no longer reads "null @ null" when the server leaves out a team.
+
 ## [1.0.3] - 2026-12-14
 
 ### Added

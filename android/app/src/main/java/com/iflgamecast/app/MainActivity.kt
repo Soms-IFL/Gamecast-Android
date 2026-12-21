@@ -136,7 +136,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        pendingRoute.value = routeFromIntent(intent)
+        // only on a fresh start: when the activity is recreated, the notification that opened it has already been handled
+        if (savedInstanceState == null) pendingRoute.value = routeFromIntent(intent)
         val settings = AppSettings.from(this)
         setContent { IflRoot(settings, pendingRoute.value) { pendingRoute.value = null } }
     }

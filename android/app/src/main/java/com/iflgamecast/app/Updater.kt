@@ -58,7 +58,24 @@ object Releases {
             val c = an.getOrElse(i) { 0 }.compareTo(bn.getOrElse(i) { 0 })
             if (c != 0) return c
         }
-        return when { ap == bp -> 0; ap.isEmpty() -> 1; bp.isEmpty() -> -1; else -> ap.compareTo(bp) }
+        return when { ap == bp -> 0; ap.isEmpty() -> 1; bp.isEmpty() -> -1; else -> comparePre(ap, bp) }
+    }
+
+    /** Pre-release suffixes compared part by part, numbers as numbers: "alpha.10" is newer than "alpha.9", "beta" newer than "alpha". */
+    private fun comparePre(a: String, b: String): Int {
+        val ap = a.split('.'); val bp = b.split('.')
+        for (i in 0 until minOf(ap.size, bp.size)) {
+            val x = ap[i]; val y = bp[i]
+            val xn = x.toIntOrNull(); val yn = y.toIntOrNull()
+            val c = when {
+                xn != null && yn != null -> xn.compareTo(yn)
+                xn != null -> -1                          // a number ranks below a word
+                yn != null -> 1
+                else -> x.compareTo(y)
+            }
+            if (c != 0) return c
+        }
+        return ap.size.compareTo(bp.size)                 // "alpha.1" is newer than "alpha"
     }
 
     fun isNewer(remote: String, installed: String) = compare(remote, installed) > 0

@@ -26,6 +26,13 @@ class UpdaterTest {
         assertTrue(Releases.isNewer("0.4.0-beta", "0.4.0-alpha"))
     }
 
+    @Test fun numberedPreReleasesCompareNumerically() {
+        assertTrue(Releases.isNewer("0.4.0-alpha.10", "0.4.0-alpha.9"))     // not alphabetical
+        assertTrue(Releases.isNewer("0.4.0-alpha.2", "0.4.0-alpha"))
+        assertTrue(Releases.isNewer("0.4.0-beta.1", "0.4.0-alpha.7"))
+        assertEquals(0, Releases.compare("0.4.0-rc.1", "v0.4.0-rc.1"))
+    }
+
     @Test fun shortAndOddVersionsDontCrash() {
         assertTrue(Releases.isNewer("2", "1.9.9"))
         assertEquals(0, Releases.compare("1.0", "1.0.0"))

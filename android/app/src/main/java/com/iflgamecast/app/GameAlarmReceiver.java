@@ -68,7 +68,8 @@ public class GameAlarmReceiver extends BroadcastReceiver {
     private void check(Context c, String id, String label, long ms, boolean tick) throws Exception {
         if (label == null) label = "";
         JSONObject e = GameAlarms.entry(c, id);
-        boolean kick = e == null || e.optBoolean("kick", true), score = e != null && e.optBoolean("score", false);
+        if (e == null) return;     // no longer followed (alerts turned off, or the game dropped from the picks): a leftover alarm stops here
+        boolean kick = e.optBoolean("kick", true), score = e.optBoolean("score", false);
         JSONObject opts = GameAlarms.opts(c);
         boolean wantLive = score && opts.optBoolean("live", true), wantFinal = score && opts.optBoolean("final", true);
         String focus = opts.optString("focus", "");

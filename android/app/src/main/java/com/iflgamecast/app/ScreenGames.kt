@@ -80,10 +80,16 @@ fun GamesScreen() {
         val default = (games.firstOrNull { it.isLive } ?: games.firstOrNull { it.isScheduled })?.week ?: keys.last()
         val week = selected?.takeIf { it in byWeek } ?: default
         val split = games.any { it.home.conference != null }
+        // a saved filter can stop applying (a season before the split, or the favourite cleared): its pill is then gone, so fall back to all games
+        val activeFilter = when (filter) {
+            "OFC", "RFC" -> if (split) filter else "all"
+            "mine" -> if (s.favId != null) filter else "all"
+            else -> filter
+        }
         var list = byWeek[week].orEmpty()
-        list = when (filter) {
-            "mine" -> if (s.favId != null) list.filter { it.home.id == s.favId || it.away.id == s.favId } else list
-            "OFC", "RFC" -> list.filter { it.home.conference == filter || it.away.conference == filter || it.conference == filter }
+        list = when (activeFilter) {
+            "mine" -> list.filter { it.home.id == s.favId || it.away.id == s.favId }
+            "OFC", "RFC" -> list.filter { it.home.conference == activeFilter || it.away.conference == activeFilter || it.conference == activeFilter }
             else -> list
         }
         val groups: List<Pair<String, List<Game>>> = if (week == "P") list.sortedBy { roundRank(it) }.groupBy { it.round ?: it.weekLabel }.toList()
@@ -111,9 +117,9 @@ fun GamesScreen() {
                 }
                 if (filters.size > 1) LazyRow(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filters) { (k, label) ->
-                        TabCell(label, filter == k, pad = 12.dp, lead = when (k) {
+                        TabCell(label, activeFilter == k, pad = 12.dp, lead = when (k) {
                             "OFC", "RFC" -> ({ ConferenceMark(k, 18.dp) })
-                            "mine" -> ({ Icon(Icons.Filled.Star, null, Modifier.size(14.dp), tint = if (filter == k) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) })
+                            "mine" -> ({ Icon(Icons.Filled.Star, null, Modifier.size(14.dp), tint = if (activeFilter == k) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary) })
                             else -> null
                         }) { filter = k }
                     }
