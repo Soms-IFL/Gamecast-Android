@@ -277,13 +277,14 @@ fun Color.darker(f: Float) = Color(red * f, green * f, blue * f, alpha)
 fun ConferenceMark(id: String?, size: Dp) {
     val conf = conferenceOf(id) ?: return
     val ctx = LocalContext.current
-    var loaded by remember(conf.id) { mutableStateOf(false) }
+    val confUrl = Api.base + "/conferences/${conf.id}.svg"
+    var loaded by remember(conf.id, size > 40.dp) { mutableStateOf(Logos.isCached(ctx, confUrl, size > 40.dp)) }
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         if (!loaded) Box(Modifier.fillMaxSize(0.9f).clip(RoundedCornerShape(size * 0.22f)).background(conf.color), contentAlignment = Alignment.Center) {
             Text(conf.short, color = Color.White, fontSize = (size.value * 0.3f).sp, fontFamily = HeadingFamily)
         }
         AsyncImage(
-            model = remember(conf.id, Api.base) { Logos.request(ctx, Api.base + "/conferences/${conf.id}.svg", size > 40.dp) }, contentDescription = conf.name,
+            model = remember(confUrl, size > 40.dp) { Logos.request(ctx, confUrl, size > 40.dp) }, contentDescription = conf.name,
             contentScale = ContentScale.Fit, onSuccess = { loaded = true }, modifier = Modifier.fillMaxSize(),
         )
     }

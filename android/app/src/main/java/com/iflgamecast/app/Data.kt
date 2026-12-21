@@ -166,11 +166,8 @@ object Prefetch {
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     private fun enqueueLogos(ctx: Context, teams: JSONObject) {
-        val loader = coil.Coil.imageLoader(ctx)
-        for (team in teams.a("teams").mapObjs { teamOf(it) }) team.logoUrl?.let {
-            loader.enqueue(Logos.request(ctx, it, false))
-            loader.enqueue(Logos.request(ctx, it, true))
-        }
+        val urls = teams.a("teams").mapObjs { teamOf(it) }.mapNotNull { it.logoUrl } + CONFERENCES.map { Api.base + "/conferences/${it.id}.svg" }
+        Logos.warm(ctx, urls)
     }
 
     /**

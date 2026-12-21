@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground: the IFL shield (228x254) scaled into the 108dp layer so every
+     corner stays inside a 72dp circular mask. Insets keep the shield's aspect ratio. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ifl_logo"
+    android:insetLeft="25.6%"
+    android:insetRight="25.6%"
+    android:insetTop="22.8%"
+    android:insetBottom="22.8%" />
