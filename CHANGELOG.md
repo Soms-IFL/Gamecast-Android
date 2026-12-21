@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-21
+
+### Changed
+- **New logo:** the app icon and the logo in the app are now the new IFL shield, drawn as a vector so it stays sharp at every size.
+  The app icon sits on a navy background.
+- **Faster team logos:** logos saved on your device are always shown straight away; ones older than a week are refreshed in the
+  background instead of every logo expiring at once each week. At startup the small logos load before the large ones, no logo is
+  downloaded twice, and the conference crests load too, so they no longer flash a placeholder tile.
+- Logos saved by earlier versions are cleared once, so they download again after updating.
+
 ## [1.0.4] - 2026-12-21
 
 ### Fixed
