@@ -198,11 +198,25 @@ private fun NavLabel(text: String) {
     }
 }
 
+private fun NavHostController.inStack(route: String): Boolean =
+    try { getBackStackEntry(route); true } catch (e: IllegalArgumentException) { false }
+
 /**
- * Switches to a tab. A tab's pages are kept while you're elsewhere and brought back when you return, unless [fresh]: then the tab starts
- * over (used after switching season, so a tab doesn't come back showing a page of the season you left).
+ * Switches to a tab, always landing on the tab's own page. Game, club and other detail pages open on top of whichever tab you were on, so
+ * they are closed first: if they were saved with the tab, tapping it would bring the detail page back instead of the tab. The tab page
+ * itself keeps its state (scroll position, filters) while you're elsewhere, unless [fresh] (used after switching season).
  */
 private fun NavHostController.goTop(route: String, fresh: Boolean = false) {
+    // the stack is home, then at most one other tab, then detail pages
+    val home = DESTS.first().route
+    val current = DESTS.map { it.route }.lastOrNull { inStack(it) } ?: home
+    popBackStack(current, inclusive = false, saveState = false)
+    if (route == home) {
+        // home is always at the bottom of the stack: uncover it, never "restore" it (that would bring back whatever was on top of it)
+        popBackStack(home, inclusive = false, saveState = !fresh)
+        return
+    }
+    if (route == current && !fresh) return
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = !fresh }
         launchSingleTop = true

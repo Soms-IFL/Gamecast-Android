@@ -383,7 +383,7 @@ private fun ScoreBar(v: VState) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (v.live) LiveBadge("LIVE · SYNCED") else Tag("REPLAY")
-                Text(v.g.weekLabel + if (v.g.stage == "bowl") " · IFL Bowl" else "", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                Text(v.g.weekLabel, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {

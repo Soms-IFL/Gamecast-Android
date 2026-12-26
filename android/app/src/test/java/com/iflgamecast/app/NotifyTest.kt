@@ -86,6 +86,20 @@ class NotifyTest {
         assertFalse(p.containsKey("B"))
     }
 
+    @Test fun keepsAGameThatIsRunningLateButNotAnOldOne() {
+        val late = g("L", "MON", "ARG", at = now - 5 * 60_000)          // due 5 minutes ago, the game before it is still on
+        val old = g("O", "MON", "ARG", at = now - 60 * 60_000)
+        val p = NotifyPlan.plan(listOf(late, old), opts(), now)
+        assertEquals(listOf("L"), p.map { it.id })
+        assertTrue(p[0].kick && p[0].score)
+    }
+
+    @Test fun winChancesAlwaysAddUpTo100() {
+        for (n in 0..1000) { val (a, h) = winPercents(n / 1000f); assertEquals("home = $n", 100, a + h) }
+        assertEquals(100 to 0, winPercents(-0.2f))
+        assertEquals(0 to 100, winPercents(1.2f))
+    }
+
     @Test fun limitsTheNumberOfAlarms() {
         val many = (1..150).map { g("G$it", "MON", "ARG", at = now + it * 60_000L) }
         assertEquals(120, NotifyPlan.plan(many, opts(), now).size)

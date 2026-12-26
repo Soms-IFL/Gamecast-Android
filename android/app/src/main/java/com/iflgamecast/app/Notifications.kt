@@ -38,10 +38,11 @@ object NotifyPlan {
      * Games to arm alarms for, soonest first. A game is included when it should get the kickoff alert (kickoff is on and the game is one
      * you picked) or have its score followed (live or final updates are on, and it is one you picked, or, with "one team" scores,
      * a game of that team). Games that already finished are never included; a game that is live right now is, so its score can be followed.
+     * So is one that should have started by now but is waiting for the game before it to end.
      */
     fun plan(games: List<GameLite>, o: NotifyOptions, now: Long, limit: Int = 120): List<PlanItem> =
         games.asSequence()
-            .filter { it.status == "live" || (it.status == "scheduled" && (it.startsAtMs ?: 0L) > now - 60_000L) }
+            .filter { it.status == "live" || (it.status == "scheduled" && (it.startsAtMs ?: 0L) > now - GameAlarms.FOLLOW_MS) }
             .mapNotNull { g ->
                 val ms = g.startsAtMs ?: return@mapNotNull null
                 val pick = selected(g, o)
@@ -66,6 +67,7 @@ object Notify {
             if (!s.notifyOn || !hasPermission(ctx)) { GameAlarms.cancelAll(ctx); return }
             val o = s.notifyOptions()
             val games = Api.allGames(null).map { GameLite(it.id, it.startsAtMs, it.status, it.home.id, it.away.id, it.home.abbr, it.away.abbr) }
+            if (!s.notifyOn) return        // turned off while the schedule was loading
             val plan = NotifyPlan.plan(games, o, System.currentTimeMillis())
             val arr = JSONArray()
             for (p in plan) arr.put(JSONObject().put("id", p.id).put("ms", p.ms).put("label", p.label).put("kick", p.kick).put("score", p.score))

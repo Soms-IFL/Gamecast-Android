@@ -253,7 +253,7 @@ fun SettingsSheet(onDismiss: () -> Unit) {
                     }
                     Switch(checked = s.notifyOn && notifOk, onCheckedChange = { on ->
                         if (!on) { s.changeNotifyOn(false) }
-                        else if (Notify.hasPermission(ctx)) { s.changeNotifyOn(true); scope.launch { Notify.sync(ctx.applicationContext, s) }; toast("Game alerts are on") }
+                        else if (Notify.hasPermission(ctx)) { notifOk = true; s.changeNotifyOn(true); scope.launch { Notify.sync(ctx.applicationContext, s) }; toast("Game alerts are on") }
                         else if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         else toast("Notifications are turned off for this app in Android settings")
                     })

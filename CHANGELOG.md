@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **Tabs that did nothing or opened the wrong page:** after opening a game from Home, tapping Home left you on the game, and a tab could
+  bring back a club or game page you had opened from it earlier. Tapping a tab now always opens that tab.
+- **"Waiting for your next game to start" after turning game alerts off** during a game: the live score notification now goes away as soon
+  as alerts are off (or none of the teams you pick is playing).
+- **Score strip on Home** stays at the live game. It moved one game along each time you came back to Home, hiding the live one. Coming back
+  to Home during a game also no longer flashes "Up next" first.
+- **Missed alerts for games running late:** opening the app while a followed game was overdue (the one before it ran long) dropped its alerts.
+- **Live scores on the Scores page** update every 10 seconds as intended, instead of every 20.
+- **Game alerts switch** looked off after allowing notifications in Android settings and turning it on.
+- **Test notifications** open the app instead of a "Not found" page, and the live score sample can be swiped away.
+- **Headlines** keep rotating after you swipe them.
+- Win probabilities always add up to 100%, the team with fewer penalties is the one highlighted in the box score, the IFL Bowl is no longer
+  named twice in the viewer, ties show in archived standings, and the notes under the standings and odds fit seasons before the
+  conference split and seasons that are over.
+
 ## [1.0.5] - 2026-12-21
 
 ### Changed

@@ -81,7 +81,7 @@ object Api {
 
     private fun ttlFor(path: String): Long = when {
         path == "status" || path.startsWith("games/live") -> 1_500L
-        path == "games" -> 15_000L
+        path == "games" -> 8_000L          // below the 10 s at which Scores refreshes, or every other refresh would show old scores
         path.startsWith("games/") -> 0L
         path.startsWith("players") -> 120_000L
         path.startsWith("seasons") -> 60_000L

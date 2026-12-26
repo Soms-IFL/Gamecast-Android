@@ -53,6 +53,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +74,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -304,7 +310,19 @@ private fun ScoreStrip(d: HomeData, onGame: (String) -> Unit) {
     if (items.isEmpty()) return
     val seen = HashSet<String>()
     items.retainAll { seen.add(it.game.id) }
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = firstCurrent.coerceAtMost(items.size - 1))
+    val current = firstCurrent.coerceAtMost(items.size - 1)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = current)
+    // The strip rests at the live / next game and stays there as games start and finish, until you swipe it somewhere else. (The list alone
+    // would hold on to the card it was showing: a live game added in front of that card ended up hidden off the left edge.)
+    var resting by rememberSaveable { mutableStateOf(true) }
+    val latestCurrent by rememberUpdatedState(current)
+    LaunchedEffect(state) {
+        state.interactionSource.interactions.collect { if (it is DragInteraction.Start) resting = false }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }.collect { moving -> if (!moving && !resting && state.firstVisibleItemIndex == latestCurrent) resting = true }
+    }
+    LaunchedEffect(items[current].game.id, current, resting) { if (resting) state.scrollToItem(current) }
     LazyRow(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background), state = state,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(items, key = { _, it -> it.game.id }) { _, it -> StripCard(it) { onGame(it.game.id) } }
@@ -355,7 +373,12 @@ private fun Headlines(stories: List<Story>) {
     val nav = LocalNav.current
     val pager = rememberPagerState(pageCount = { stories.size })
     LaunchedEffect(stories.size) {
-        while (stories.size > 1) { delay(8000); pager.animateScrollToPage((pager.currentPage + 1) % stories.size) }
+        while (stories.size > 1) {
+            delay(8000)
+            if (pager.isScrollInProgress) continue          // being swiped right now
+            // a swipe during the animation cancels it; that must not end the rotation
+            try { pager.animateScrollToPage((pager.currentPage + 1) % stories.size) } catch (e: CancellationException) { currentCoroutineContext().ensureActive() }
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalPager(pager, pageSpacing = 12.dp) { i ->
@@ -466,7 +489,10 @@ fun HomeScreen() {
         var lastLive = false
         if (state !is Load.Ok) try {
             state = Load.Ok(withContext(cacheOnly) {
-                HomeData(Api.v1("status"), null, Api.v1("games", null, "status" to "scheduled", "limit" to 6).a("games").mapObjs { gameOf(it) }, recentFinals(6))
+                val status = Api.v1("status")
+                // the live game is only remembered while the app is running: coming back to Home shows it at once instead of "Up next"
+                val live = if (status.o("live") != null) runCatching { Api.v1("games/live", null, "plays" to 8) }.getOrNull()?.takeIf { it.b("live") } else null
+                HomeData(status, live, Api.v1("games", null, "status" to "scheduled", "limit" to 6).a("games").mapObjs { gameOf(it) }, recentFinals(6))
             })
         } catch (e: CancellationException) { throw e } catch (e: Throwable) { }
         while (true) {
@@ -651,7 +677,7 @@ private fun ArchiveHome(season: Int) {
                                 Text("${r.i("rank")}", Modifier.width(24.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 TeamBadge(t, 30.dp); Spacer(Modifier.width(10.dp))
                                 Text(t.name, Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-                                Text("${r.i("wins")}-${r.i("losses")}", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                                Text("${r.i("wins")}-${r.i("losses")}" + if (r.i("ties") > 0) "-${r.i("ties")}" else "", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
                             }
                         }
                     }

@@ -157,14 +157,17 @@ public class GameAlarmReceiver extends BroadcastReceiver {
         notifyGame(c, id, finalId(id), CHANNEL_FINAL, t[0], t[1], false, Notification.CATEGORY_EVENT);
     }
 
-    /** Sample notifications for the "Send a test" button in settings. */
+    /** Sample notifications for the "Send a test" button in settings. They have no game id, so tapping one just opens the app. */
     static void postSamples(Context c) {
         String[] k = NotifyText.kickoff("ARG", "FPF", "Argiroupolis Silvers", "Fillmore Park Falcons");
-        notifyGame(c, "TEST-K", kickId("TEST-K"), CHANNEL, k[0], k[1], false, Notification.CATEGORY_EVENT);
+        notifyGame(c, "", kickId("TEST-K"), CHANNEL, k[0], k[1], false, Notification.CATEGORY_EVENT);
         String[] l = NotifyText.live("ARG", "FPF", "Silvers", "Falcons", 14, 7, 2, "4:12", "");
-        notifyGame(c, "TEST-L", liveId("TEST-L"), CHANNEL_LIVE, l[0], l[1], true, Notification.CATEGORY_STATUS);
+        Notification live = build(c, "", CHANNEL_LIVE, l[0], l[1], true, Notification.CATEGORY_STATUS);
+        live.flags &= ~Notification.FLAG_ONGOING_EVENT;      // a sample can be swiped away
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm.areNotificationsEnabled()) nm.notify(liveId("TEST-L"), live);
         String[] f = NotifyText.fin("ARG", "FPF", "Silvers", "Falcons", 24, 17, false, "");
-        notifyGame(c, "TEST-F", finalId("TEST-F"), CHANNEL_FINAL, f[0], f[1], false, Notification.CATEGORY_EVENT);
+        notifyGame(c, "", finalId("TEST-F"), CHANNEL_FINAL, f[0], f[1], false, Notification.CATEGORY_EVENT);
     }
 
     static void ensureChannels(Context c) {

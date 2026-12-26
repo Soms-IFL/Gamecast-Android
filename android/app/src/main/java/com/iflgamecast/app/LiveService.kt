@@ -16,9 +16,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import okhttp3.Call
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -44,6 +47,12 @@ class LiveService : Service() {
         fun start(c: Context) {
             ContextCompat.startForegroundService(c, Intent(c, LiveService::class.java))
         }
+
+        @Volatile private var running: LiveService? = null
+
+        /** The followed games changed (alerts turned off, other teams picked): a running service with nothing left to follow stops at once. */
+        @JvmStatic
+        fun followsChanged() { running?.stopIfUnfollowed() }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -51,11 +60,17 @@ class LiveService : Service() {
     private var wake: PowerManager.WakeLock? = null
 
     /** The game on air (as the stream last described it, scores kept current) and its latest quarter / clock. */
-    private var cur: JSONObject? = null
+    @Volatile private var cur: JSONObject? = null
     private var quarter = 0
     private var clock = ""
     private var lastEventId: String? = null
-    private val done = HashSet<String>()
+    private val done: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** The open stream, so stopping can break off a read that is waiting for the next play. */
+    @Volatile private var call: Call? = null
+    private var lastStartId = 0
+    /** Set (under the lock) once the service is going away: nothing may be posted after that, or it would stay behind. */
+    private var stopped = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,14 +78,33 @@ class LiveService : Service() {
         val first = waiting("Connecting to the live broadcast…")
         if (Build.VERSION.SDK_INT >= 29) startForeground(FG_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(FG_ID, first)
+        lastStartId = startId
+        synchronized(this) { stopped = false }
+        running = this
         if (job?.isActive != true) job = scope.launch { run() }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        if (running === this) running = null
+        shutDown()
         scope.cancel()
-        releaseWake()
         super.onDestroy()
+    }
+
+    /** Ends the stream and makes sure an event already being handled can't post anything more. */
+    private fun shutDown() {
+        synchronized(this) { stopped = true }
+        job?.cancel()
+        call?.cancel()
+        releaseWake()
+    }
+
+    private fun stopIfUnfollowed() {
+        if (entry(cur?.s("id")) != null || anyDue(System.currentTimeMillis())) return
+        shutDown()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(lastStartId)       // not if a newer start is on its way: that one must still get to run
     }
 
     /* ---------------------------------------------------------------- followed games */
@@ -109,18 +143,23 @@ class LiveService : Service() {
                 }
             }
         } finally {
-            rearm()
-            releaseWake()
-            stopSelf()
+            if (currentCoroutineContext().isActive) {      // when cancelled, whoever cancelled it has cleaned up
+                rearm()
+                releaseWake()
+                stopSelf()
+            }
         }
     }
 
     /** Reads the stream until it ends. Returns true when the service should stop (nothing followed is due). */
-    private fun stream(): Boolean {
+    private suspend fun stream(): Boolean {
         val client = Http.client.newBuilder().readTimeout(45, TimeUnit.SECONDS).build()   // the server pings every 15 s
         val req = Request.Builder().url(GameAlarms.base(this) + "/api/v1/games/live/stream")
             .header("Accept", "text/event-stream").apply { lastEventId?.let { header("Last-Event-ID", it) } }.build()
-        client.newCall(req).execute().use { res ->
+        val c = client.newCall(req)
+        call = c
+        currentCoroutineContext().ensureActive()       // stopped before the call could be cancelled
+        c.execute().use { res ->
             if (!res.isSuccessful) throw java.io.IOException("HTTP ${res.code}")
             val src = res.body?.source() ?: throw java.io.IOException("empty stream")
             var event = ""; val data = StringBuilder(); var id: String? = null
@@ -217,7 +256,9 @@ class LiveService : Service() {
         GameAlarmReceiver.build(this, cur?.s("id") ?: "", GameAlarmReceiver.CHANNEL_LIVE, "IFL Gamecast", text, true, Notification.CATEGORY_STATUS)
 
     private fun updateFg(n: Notification) {
-        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(FG_ID, n)
+        synchronized(this) {
+            if (!stopped) (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(FG_ID, n)
+        }
     }
 
     /* ---------------------------------------------------------------- housekeeping */

@@ -192,7 +192,7 @@ fun LeagueScreen() {
                         for (dv in shown) item(key = "div${dv.s("id")}") {
                             StandingsTable(dv.s("name"), conferenceOfDivision(dv.s("name"), dv.sn("conference")), dv.a("teams").mapObjs { it }, false, seeds, nav.team)
                         }
-                        item(span = full) { Text("Numbered circles are playoff seeds. Each conference's three division winners are seeded ahead of one wild card.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        item(span = full) { Text("Numbered circles are playoff seeds. " + if (split) "Each conference's three division winners are seeded ahead of one wild card." else "Division winners are seeded ahead of the best wild cards.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     1 -> {
                         val overall = d.a("overall").mapObjs { it }
@@ -322,7 +322,7 @@ private fun OddsTable(ctx: android.content.Context, nav: Nav) {
                     }
                 }
             }
-            Text("${o.note(null)}. Conf = wins its conference; Bowl = reaches the IFL Bowl; title = wins it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+            Text((if (o.champion == null) "${o.note(null)}. " else "") + (if (o.split) "Conf = wins its conference; " else "") + "Bowl = reaches the IFL Bowl; title = wins it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
 }

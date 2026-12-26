@@ -80,7 +80,7 @@ object OddsLoader {
         val input = JSONObject().put("teams", JSONArray(refs.keys.toList())).put("ratings", ratings).put("played", played).put("remaining", remaining)
             .put("seeds", JSONArray(seedIds)).put("bracket", bracket).put("sims", 800).put("champion", champion ?: JSONObject.NULL)
 
-        val k = listOf(played.length(), seedIds.size, games.count { it.playoff && it.isFinal }, games.count { it.playoff }, champion ?: "", refs.size).joinToString("|")
+        val k = listOf(Api.base, played.length(), seedIds.size, games.count { it.playoff && it.isFinal }, games.count { it.playoff }, champion ?: "", refs.size).joinToString("|")
         if (k == key && System.currentTimeMillis() - at < 600_000 && cached != null) return cached
         // the simulation is the slow part: reuse the last result (saved on disk) while nothing about the season has changed
         val disk = ctx.getSharedPreferences("ifl_cache", Context.MODE_PRIVATE)
@@ -179,8 +179,8 @@ object Prefetch {
         scope.launch {
             launch { runCatching { Api.v1("status") } }
             launch { runCatching { Api.v1("games/live", null, "plays" to 8) } }
-            launch { runCatching { Api.v1("games", null, "status" to "scheduled", "limit" to 5) } }
-            launch { runCatching { recentFinals(4) } }
+            launch { runCatching { Api.v1("games", null, "status" to "scheduled", "limit" to 6) } }
+            launch { runCatching { recentFinals(6) } }
             runCatching { withContext(cacheOnly) { Api.v1("teams") } }.onSuccess { enqueueLogos(app, it) }
             runCatching { Api.v1("teams") }.onSuccess { enqueueLogos(app, it) }
         }

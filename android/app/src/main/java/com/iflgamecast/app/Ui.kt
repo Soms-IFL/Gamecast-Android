@@ -452,10 +452,14 @@ fun GameList(games: List<Game>, header: String? = null, detail: Boolean = true, 
     }
 }
 
+/** Both teams' chances (away, home) in whole percent, always adding up to 100. */
+internal fun winPercents(homeProb: Float): Pair<Int, Int> = Math.round(homeProb.coerceIn(0f, 1f) * 100).let { (100 - it) to it }
+
 /** Win-probability bar split between the two teams' colours. */
 @Composable
 fun WinProbBar(away: Team, home: Team, homeProb: Float, label: String = "Win probability", onDark: Boolean = false) {
     val p = homeProb.coerceIn(0f, 1f)
+    val (awayPct, homePct) = winPercents(p)
     val muted = if (onDark) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth().height(8.dp).clip(PillShape).background(if (onDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -463,9 +467,9 @@ fun WinProbBar(away: Team, home: Team, homeProb: Float, label: String = "Win pro
             if (p > 0.001f) Box(Modifier.weight(p).fillMaxSize().background(home.c1))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${away.abbr} ${Math.round((1f - p) * 100)}%", style = MaterialTheme.typography.labelMedium, color = muted)
+            Text("${away.abbr} $awayPct%", style = MaterialTheme.typography.labelMedium, color = muted)
             Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = muted)
-            Text("${Math.round(p * 100)}% ${home.abbr}", style = MaterialTheme.typography.labelMedium, color = muted)
+            Text("$homePct% ${home.abbr}", style = MaterialTheme.typography.labelMedium, color = muted)
         }
     }
 }

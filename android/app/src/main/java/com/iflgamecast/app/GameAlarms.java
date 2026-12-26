@@ -65,9 +65,10 @@ final class GameAlarms {
 
     /** Replace all alarms with the given games and options. */
     static void apply(Context c, String base, JSONArray games, JSONObject opts) {
-        cancelAll(c);
+        cancelAlarms(c);     // the stored list is replaced in one go: a running LiveService must never see it empty in between
         prefs(c).edit().putString(KEY_BASE, base).putString(KEY_LIST, games.toString()).putString(KEY_OPTS, opts.toString()).apply();
         scheduleStored(c);
+        LiveService.followsChanged();
     }
 
     /** Arms every stored game. A game that is already on (or about to be) gets an alarm right away, which starts the live service. */
@@ -86,7 +87,19 @@ final class GameAlarms {
         if (soon) set(c, pending(c, ACTION, "now", "", 0L), now + 1_000L);
     }
 
+    /** Alerts are off: forget every followed game, and take down the live score if one is showing. */
     static void cancelAll(Context c) {
+        cancelAlarms(c);
+        JSONArray l = list(c);
+        prefs(c).edit().putString(KEY_LIST, "[]").apply();
+        LiveService.followsChanged();
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject o = l.optJSONObject(i);
+            if (o != null) GameAlarmReceiver.cancel(c, GameAlarmReceiver.liveId(o.optString("id")));
+        }
+    }
+
+    private static void cancelAlarms(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         JSONArray l = list(c);
         for (int i = 0; i < l.length(); i++) {
@@ -97,7 +110,6 @@ final class GameAlarms {
             am.cancel(pending(c, ACTION_TICK, id, "", 0L));
         }
         am.cancel(pending(c, ACTION, "now", "", 0L));
-        prefs(c).edit().putString(KEY_LIST, "[]").apply();
     }
 
     /** Exact alarms are what keeps alerts on time. Android 13+ grants them to this app at install (USE_EXACT_ALARM); 12 asks the user. */
