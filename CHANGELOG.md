@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-26
+
 ### Fixed
 - **Tabs that did nothing or opened the wrong page:** after opening a game from Home, tapping Home left you on the game, and a tab could
   bring back a club or game page you had opened from it earlier. Tapping a tab now always opens that tab.
