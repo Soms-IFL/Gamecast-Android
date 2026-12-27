@@ -67,6 +67,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -151,12 +154,13 @@ class Loader<T>(val state: State<Load<T>>, val reload: () -> Unit)
 fun <T> rememberLoad(vararg keys: Any?, pollMs: Long = 0L, staleFirst: Boolean = false, block: suspend () -> T): Loader<T> {
     val state = remember(*keys) { mutableStateOf<Load<T>>(Load.Loading) }
     var tick by remember(*keys) { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(*keys, tick) {
         if (staleFirst) {
             // show what was stored last time straight away (if it's all there), then refresh below
             try { state.value = Load.Ok(withContext(cacheOnly) { block() }) } catch (e: CancellationException) { throw e } catch (e: Throwable) { }
         }
-        while (true) {
+        suspend fun load() {
             try {
                 state.value = Load.Ok(block())
             } catch (e: CancellationException) {
@@ -164,9 +168,10 @@ fun <T> rememberLoad(vararg keys: Any?, pollMs: Long = 0L, staleFirst: Boolean =
             } catch (e: Throwable) {
                 if (state.value !is Load.Ok) state.value = Load.Err(e)
             }
-            if (pollMs <= 0) break
-            delay(pollMs)
         }
+        // polling stops while the app is in the background and starts again, at once, when it returns
+        if (pollMs <= 0) load()
+        else lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { load(); delay(pollMs) } }
     }
     return Loader(state) { state.value = Load.Loading; tick++ }
 }
@@ -492,11 +497,11 @@ fun PlayItem(p: Play, game: Game?, highlight: Boolean = p.scoringTeam != null) {
             Text(p.text, style = MaterialTheme.typography.bodyMedium)
             val labels = ArrayList<Pair<String, Int>>()   // text, kind: 0 plain, 1 scoring, 2 bad
             val tagSet = p.tags
-            p.banner?.let { labels.add(it to if (tagSet.any { t -> t == "TD" || t == "FG" }) 1 else if (tagSet.any { t -> t == "TO" || t == "FLAG" }) 2 else 0) }
+            p.banner?.let { labels.add(it to if (p.scoringTeam != null) 1 else if (tagSet.any { t -> t == "TO" || t == "FLAG" }) 2 else 0) }
             for (t in tagSet) when (t) {
                 "TO" -> if (labels.none { it.first == "TURNOVER" || it.first == p.banner }) labels.add("TURNOVER" to 2)
-                "INJ" -> labels.add("INJURY" to 0)
-                "ONSIDE", "2PT", "MISS" -> if (labels.none { it.first == t }) labels.add(t to 0)
+                "INJ" -> if (labels.none { it.first == "INJURY" }) labels.add("INJURY" to 0)
+                "ONSIDE", "2PT", "MISS" -> if (p.banner == null) labels.add(t to 0)          // the banner already says it ("2-PT GOOD", "NO GOOD")
             }
             if (p.scoringTeam != null && game != null) labels.add("${game.away.abbr} ${p.awayScore} – ${p.homeScore} ${game.home.abbr}" to 1)
             if (labels.isNotEmpty()) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

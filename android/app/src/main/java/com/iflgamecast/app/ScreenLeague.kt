@@ -85,7 +85,7 @@ private fun ConferenceFilter(split: Boolean, sel: String, extra: List<Pair<Strin
 private class Col(val label: String, val width: Dp, val value: (JSONObject) -> String, val color: ((JSONObject) -> Color?)? = null)
 
 @Composable
-private fun StandingsTable(title: String?, confId: String?, rows: List<JSONObject>, full: Boolean, seeds: Map<String, Int> = emptyMap(), onTeam: (String) -> Unit) {
+private fun StandingsTable(title: String?, confId: String?, rows: List<JSONObject>, full: Boolean, seeds: Map<String, Int> = emptyMap(), byPosition: Boolean = false, onTeam: (String) -> Unit) {
     val s = LocalSettings.current
     val c = MaterialTheme.colorScheme
     val good = successColor(); val bad = c.error
@@ -118,7 +118,7 @@ private fun StandingsTable(title: String?, confId: String?, rows: List<JSONObjec
                             Box(Modifier.width(22.dp), contentAlignment = Alignment.Center) {
                                 if (seed != null) Box(Modifier.size(18.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
                                     Text("$seed", style = MaterialTheme.typography.labelSmall, color = c.onPrimary)
-                                } else Text("${r.i("rank", i + 1)}", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                                } else Text("${if (byPosition) i + 1 else r.i("rank", i + 1)}", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                             }
                             Spacer(Modifier.width(4.dp))
                             TeamBadge(t, 30.dp); Spacer(Modifier.width(8.dp))
@@ -190,7 +190,7 @@ fun LeagueScreen() {
                         val shown = divisions.filter { conf == "all" || conferenceOfDivision(it.s("name"), it.sn("conference")) == conf }
                             .sortedWith(compareBy({ CONFERENCES.indexOfFirst { c -> c.id == conferenceOfDivision(it.s("name"), it.sn("conference")) } }, { divisionRank(it.s("name")) }))
                         for (dv in shown) item(key = "div${dv.s("id")}") {
-                            StandingsTable(dv.s("name"), conferenceOfDivision(dv.s("name"), dv.sn("conference")), dv.a("teams").mapObjs { it }, false, seeds, nav.team)
+                            StandingsTable(dv.s("name"), conferenceOfDivision(dv.s("name"), dv.sn("conference")), dv.a("teams").mapObjs { it }, false, seeds, onTeam = nav.team)
                         }
                         item(span = full) { Text("Numbered circles are playoff seeds. " + if (split) "Each conference's three division winners are seeded ahead of one wild card." else "Division winners are seeded ahead of the best wild cards.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
@@ -201,7 +201,7 @@ fun LeagueScreen() {
                         val groups = if (!split) listOf<String?>(null) else if (conf == "all") CONFERENCES.map { it.id } else listOf(conf)
                         for (g in groups) item(span = full, key = "conf$g") {
                             val rows = overall.filter { g == null || confOfTeam[it.obj("team").s("id")] == g }
-                            StandingsTable(conferenceOf(g)?.name ?: "League", g, rows, true, seeds, nav.team)
+                            StandingsTable(conferenceOf(g)?.name ?: "League", g, rows, true, seeds, byPosition = g != null, onTeam = nav.team)      // the server's rank here is league-wide
                         }
                     }
                     2 -> item(span = full) { Bracket(seedObjs, ld.playoffGames, split, conf, nav) }

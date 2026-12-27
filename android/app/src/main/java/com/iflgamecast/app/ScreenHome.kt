@@ -50,7 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -67,6 +66,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,7 +79,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /* ---------------------------------------------------------------- shared hero pieces */
@@ -85,7 +86,15 @@ import org.json.JSONObject
 fun situationText(situation: JSONObject?): String {
     if (situation == null) return ""
     val down = situation.i("down")
-    return if (down in 1..4) "${ORD[down]} & ${situation.i("toGo")}" else situation.s("phase").replaceFirstChar { it.uppercase() }
+    // the server keeps sending a down between plays from scrimmage ("1st & 10" during the coin toss): only the phase says if it means anything
+    return when (val phase = situation.s("phase")) {
+        "play", "" -> if (down in 1..4) "${ORD[down]} & ${situation.i("toGo")}" else ""
+        "coin" -> "Coin toss"
+        "kickoff", "freekick" -> "Kickoff"
+        "pat" -> "Extra point"
+        "endperiod" -> "End of quarter"
+        else -> phase.replaceFirstChar { it.uppercase() }
+    }
 }
 
 /** One side of a hero matchup: crest, abbreviation and nickname, score, possession marker. */
@@ -249,14 +258,16 @@ fun FavoriteOddsCard(gamesPlayed: Int) {
         return
     }
     val odds = rememberLoad(fav, gamesPlayed, s.base) { OddsLoader.load(ctx) }
+    // the last chances stay up while a finished game's are worked out, instead of a spinner every time
+    val last = remember(s.base) { arrayOfNulls<OddsResult>(1) }
     when (val st = odds.state.value) {
-        is Load.Loading -> FilledCard {
+        is Load.Loading -> last[0]?.let { TeamOddsCard(it, fav, true) { nav.team(fav) } } ?: FilledCard {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp); Spacer(Modifier.width(12.dp))
                 Text("Working out your club's title chances…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        is Load.Ok -> st.v?.let { TeamOddsCard(it, fav, true) { nav.team(fav) } }
+        is Load.Ok -> st.v?.let { last[0] = it; TeamOddsCard(it, fav, true) { nav.team(fav) } }
         is Load.Err -> Unit
     }
 }
@@ -462,8 +473,6 @@ internal suspend fun recentFinals(n: Int): List<Game> {
     return Api.v1("games", null, "status" to "final", "limit" to n, "offset" to maxOf(0, total - n)).a("games").mapObjs { gameOf(it) }.reversed()
 }
 
-private class HomeData(val status: JSONObject, val live: JSONObject?, val upcoming: List<Game>, val finals: List<Game>)
-
 private class LeagueBits(val teams: List<TeamListing>, val standings: JSONObject?, val seasons: List<JSONObject>)
 
 @Composable
@@ -472,8 +481,7 @@ fun HomeScreen() {
     val season = s.season
     if (season != null) { CenteredContent { ArchiveHome(season) }; return }
     val nav = LocalNav.current
-    var state by remember(s.base) { mutableStateOf<Load<HomeData>>(Load.Loading) }
-    var tick by remember(s.base) { mutableIntStateOf(0) }
+    val feed = remember(s.base) { HomeFeed(s.base) }
     val bits = rememberLoad(s.base, staleFirst = true) {
         coroutineScope {
             val t = async { Api.v1("teams").a("teams").mapObjs { teamListingOf(it) } }
@@ -483,47 +491,13 @@ fun HomeScreen() {
         }
     }
 
-    LaunchedEffect(s.base, tick) {
-        var lists: Pair<List<Game>, List<Game>>? = null
-        var listsAt = 0L
-        var lastLive = false
-        if (state !is Load.Ok) try {
-            state = Load.Ok(withContext(cacheOnly) {
-                val status = Api.v1("status")
-                // the live game is only remembered while the app is running: coming back to Home shows it at once instead of "Up next"
-                val live = if (status.o("live") != null) runCatching { Api.v1("games/live", null, "plays" to 8) }.getOrNull()?.takeIf { it.b("live") } else null
-                HomeData(status, live, Api.v1("games", null, "status" to "scheduled", "limit" to 6).a("games").mapObjs { gameOf(it) }, recentFinals(6))
-            })
-        } catch (e: CancellationException) { throw e } catch (e: Throwable) { }
-        while (true) {
-            var live = false
-            try {
-                val data = coroutineScope {
-                    val statusD = async { Api.v1("status") }
-                    val liveD = async { Api.v1("games/live", null, "plays" to 8) }
-                    val needLists = lists == null || System.currentTimeMillis() - listsAt > 30_000
-                    val upD = if (needLists) async { Api.v1("games", null, "status" to "scheduled", "limit" to 6).a("games").mapObjs { gameOf(it) } } else null
-                    val finD = if (needLists) async { recentFinals(6) } else null
-                    val status = statusD.await()
-                    live = status.o("live") != null
-                    val det = liveD.await().takeIf { live && it.b("live") }
-                    if (upD != null && finD != null) { lists = upD.await() to finD.await(); listsAt = System.currentTimeMillis() }
-                    if (live != lastLive) { listsAt = 0L; lastLive = live }
-                    HomeData(status, det, lists!!.first, lists!!.second)
-                }
-                state = Load.Ok(data)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                if (state !is Load.Ok) state = Load.Err(e)
-            }
-            delay(if (live) 4000 else 15000)
-        }
-    }
+    // only while the app is on screen: it reconnects and catches up the moment you come back
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(feed, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() } }
 
-    when (val st = state) {
+    when (val st = feed.state) {
         is Load.Loading -> ScreenSkeleton()
-        is Load.Err -> ErrorState(st.e) { state = Load.Loading; tick++ }
+        is Load.Err -> ErrorState(st.e, feed::retry)
         is Load.Ok -> {
             val d = st.v
             val status = d.status
@@ -531,9 +505,11 @@ fun HomeScreen() {
             val done = seasonObj?.b("done") == true
             val next = status.o("next")?.let { gameOf(it) }
             val lb = (bits.state.value as? Load.Ok)?.v
+            val stories = remember(d.finals, lb) { if (lb != null) buildStories(d.finals, lb.teams, lb.standings, lb.seasons) else emptyList() }
             val size = LocalWinSize.current
+            // keys: the page keeps its place (and the headlines their card) when a game starts or ends above them
             val main: LazyListScope.() -> Unit = {
-                item {
+                item(key = "title") {
                     PageTitle("League home", "International Football League", seasonObj?.let { "Season ${it.i("number")}" } ?: "") {
                         if (status.b("paused")) Row(
                             Modifier.clip(PillShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, PillShape).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -562,18 +538,17 @@ fun HomeScreen() {
                 } else item {
                     FilledCard { EmptyState(Icons.Filled.EventBusy, "No game on air", status.sn("nextSeasonStartsAt")?.let { "The next season starts soon." } ?: "Nothing is scheduled right now.") }
                 }
-                if (lb != null) {
-                    val stories = buildStories(d.finals, lb.teams, lb.standings, lb.seasons)
-                    if (stories.isNotEmpty()) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SectionHeader("Headlines"); Headlines(stories) } }
+                if (stories.isNotEmpty()) {
+                    item(key = "headlines") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SectionHeader("Headlines"); Headlines(stories) } }
                 }
-                if (!done) item { FavoriteOddsCard(seasonObj?.i("gamesPlayed") ?: 0) }
+                if (!done) item(key = "odds") { FavoriteOddsCard(seasonObj?.i("gamesPlayed") ?: 0) }
             }
             val side: LazyListScope.() -> Unit = {
                 val up = d.upcoming.filter { !(next != null && it.id == next.id && d.live == null) }.take(4)
-                if (up.isNotEmpty()) item {
+                if (up.isNotEmpty()) item(key = "coming") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SectionHeader("Coming up", "Scores", nav.toGames); GameList(up) { nav.game(it.id) } }
                 }
-                if (d.finals.isNotEmpty()) item {
+                if (d.finals.isNotEmpty()) item(key = "results") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { SectionHeader("Latest results", "Scores", nav.toGames); GameList(d.finals.take(4)) { nav.game(it.id) } }
                 }
                 if (lb != null && lb.teams.isNotEmpty()) {
@@ -584,8 +559,8 @@ fun HomeScreen() {
                         }
                     } else item(key = "conf") { ConferencePanel(null, "The league", lb.teams, nav.team, nav.toStandings) }
                 }
-                item { TimelineCard(nav.timeline) }
-                if (seasonObj != null) item { SeasonCard(status, seasonObj) }
+                item(key = "timeline") { TimelineCard(nav.timeline) }
+                if (seasonObj != null) item(key = "season") { SeasonCard(status, seasonObj) }
             }
             Column(Modifier.fillMaxSize()) {
                 ScoreStrip(d) { nav.game(it) }
@@ -624,14 +599,13 @@ private fun TimelineCard(onOpen: () -> Unit) {
 private fun SeasonCard(status: JSONObject, season: JSONObject) {
     val played = season.i("gamesPlayed"); val total = season.i("gamesTotal")
     val bits = ArrayList<String>()
-    if (season.b("done") && season.hasValue("champion")) bits.add("Season complete")
-    else isoMs(status.sn("estimatedSeasonEnd"))?.let { ms -> bits.add("Est. finish ${dayLabel(ms)} ${fmtTime(ms)}") }
+    if (!season.b("done")) isoMs(status.sn("estimatedSeasonEnd"))?.let { ms -> bits.add("Est. finish ${dayLabel(ms)} ${fmtTime(ms)}") }
     isoMs(status.sn("nextSeasonStartsAt"))?.let { ms -> bits.add("Next season ${dayLabel(ms)} ${fmtTime(ms)}") }
     FilledCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Kicker(if (season.b("playoffsStarted")) "Playoffs under way" else "Regular season")
+                    Kicker(if (season.b("done")) "Season complete" else if (season.b("playoffsStarted")) "Playoffs under way" else "Regular season")
                     Text("SEASON ${season.i("number")}", style = MaterialTheme.typography.headlineSmall)
                 }
                 Text("$played / $total", style = MaterialTheme.typography.titleLarge)

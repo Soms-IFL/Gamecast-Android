@@ -141,7 +141,7 @@ object Updater {
 
     /** Asks GitHub for the newest release. [onDone] gets the time of the check (for "check every few hours"), only when it succeeded. */
     fun check(ctx: Context, includePre: Boolean, onDone: (Long) -> Unit = {}) {
-        if (state is UpdateState.Checking || state is UpdateState.Downloading) return
+        if (state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Ready) return     // Ready: keep the finished download
         val app = ctx.applicationContext
         state = UpdateState.Checking
         scope.launch {

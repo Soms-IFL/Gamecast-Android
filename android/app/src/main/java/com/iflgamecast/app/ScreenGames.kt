@@ -47,9 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -156,15 +159,17 @@ fun GameScreen(id: String, seasonArg: Int = -1) {
     val size = LocalWinSize.current
     SetTitle(((state as? Load.Ok)?.v?.game)?.let { "${it.away.abbr} @ ${it.home.abbr}" } ?: "Game")
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(id, season, s.base, tick) {
         val plays = ArrayList<Play>()
         var next = 0
-        while (true) {
-            var status = ""
+        var status = ""                 // kept over a failed request, so a blip during a live game doesn't slow the updates down
+        var startsAt = 0L
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
             try {
                 val d = Api.v1("games/$id", season)
                 val g = gameOf(d.getJSONObject("game"))
-                status = g.status
+                status = g.status; startsAt = g.startsAtMs ?: 0L
                 if (!g.isScheduled) {
                     val r = Api.v1("games/$id/plays", season, "since" to next, "limit" to 1000)
                     for (p in r.a("plays").mapObjs { playOf(it) }) if (plays.none { it.n == p.n }) plays.add(p)
@@ -177,8 +182,9 @@ fun GameScreen(id: String, seasonArg: Int = -1) {
                 if (state !is Load.Ok) state = Load.Err(e)
             }
             if (status == "final") break
-            delay(if (status == "live") 4000 else 15000)
-        }
+            val soon = status == "scheduled" && startsAt > 0 && startsAt - System.currentTimeMillis() < 20_000L      // about to start, or running late
+            delay(if (status == "live" || soon) 4000 else 15000)
+        } }
     }
 
     when (val st = state) {

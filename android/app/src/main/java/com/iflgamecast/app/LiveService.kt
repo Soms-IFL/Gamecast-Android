@@ -22,9 +22,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.Call
-import okhttp3.Request
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * Keeps game notifications in sync with the broadcast. Started by a game's alarm shortly before its kickoff, it holds the server's live
@@ -75,7 +73,8 @@ class LiveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val first = waiting("Connecting to the live broadcast…")
+        // started again while already following a game (the schedule was re-read): keep the score that is showing
+        val first = if (job?.isActive == true && cur != null) current() else waiting("Connecting to the live broadcast…")
         if (Build.VERSION.SDK_INT >= 29) startForeground(FG_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(FG_ID, first)
         lastStartId = startId
@@ -133,8 +132,11 @@ class LiveService : Service() {
             while (scope.isActive && System.currentTimeMillis() - started < MAX_RUN_MS) {
                 if (!anyDue(System.currentTimeMillis())) break
                 try {
+                    val opened = System.currentTimeMillis()
                     if (stream()) break          // the stream said there's nothing followed coming soon
-                    backoff = 2_000L
+                    if (System.currentTimeMillis() - opened > 20_000L) backoff = 2_000L
+                    delay(backoff)               // closed by the server: never reconnect in a tight loop
+                    backoff = (backoff * 2).coerceAtMost(30_000L)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -153,39 +155,23 @@ class LiveService : Service() {
 
     /** Reads the stream until it ends. Returns true when the service should stop (nothing followed is due). */
     private suspend fun stream(): Boolean {
-        val client = Http.client.newBuilder().readTimeout(45, TimeUnit.SECONDS).build()   // the server pings every 15 s
-        val req = Request.Builder().url(GameAlarms.base(this) + "/api/v1/games/live/stream")
-            .header("Accept", "text/event-stream").apply { lastEventId?.let { header("Last-Event-ID", it) } }.build()
-        val c = client.newCall(req)
+        val c = LiveStream.call(GameAlarms.base(this), lastEventId)
         call = c
         currentCoroutineContext().ensureActive()       // stopped before the call could be cancelled
         c.execute().use { res ->
             if (!res.isSuccessful) throw java.io.IOException("HTTP ${res.code}")
             val src = res.body?.source() ?: throw java.io.IOException("empty stream")
-            var event = ""; val data = StringBuilder(); var id: String? = null
-            while (true) {
-                val line = src.readUtf8Line() ?: return false       // closed: reconnect
-                when {
-                    line.isEmpty() -> {
-                        if (data.isNotEmpty() && handle(event.ifEmpty { "message" }, data.toString(), id)) return true
-                        event = ""; data.setLength(0); id = null
-                    }
-                    line.startsWith(":") -> Unit                    // ping
-                    line.startsWith("event:") -> event = line.substring(6).trim()
-                    line.startsWith("data:") -> { if (data.isNotEmpty()) data.append('\n'); data.append(line.substring(5).trimStart()) }
-                    line.startsWith("id:") -> id = line.substring(3).trim()
-                }
-            }
+            return LiveStream.read(src) { handle(it.name, it.data, it.id) }
         }
     }
 
     /** One event. Returns true to stop the service. */
-    private fun handle(event: String, raw: String, id: String?): Boolean {
+    private suspend fun handle(event: String, raw: String, id: String?): Boolean {
         val d = try { JSONObject(raw) } catch (e: Exception) { return false }
-        val o = opts()
         when (event) {
             "state" -> {
                 val g = d.o("game") ?: return false
+                if (cur?.s("id") != g.s("id")) missedFinal()
                 cur = g
                 d.o("situation")?.let { quarter = it.i("quarter"); clock = it.s("clock") }
                 val e = entry(g.s("id"))
@@ -205,21 +191,13 @@ class LiveService : Service() {
             "final" -> {
                 val g = cur ?: return false
                 if (!g.s("id").equals(d.s("id"), true)) return false
-                d.o("home")?.let { g.o("home")?.put("score", it.i("score")) }
-                d.o("away")?.let { g.o("away")?.put("score", it.i("score")) }
-                g.put("overtime", d.b("overtime")).put("status", "final")
-                val e = entry(g.s("id"))
-                if (e != null) {
-                    done.add(g.s("id"))
-                    GameAlarmReceiver.cancel(this, GameAlarmReceiver.liveId(g.s("id")))
-                    if (e.optBoolean("score", false) && o.optBoolean("final", true) && GameAlarmReceiver.markOnce(this, "final:" + keyOf(g)))
-                        GameAlarmReceiver.postFinal(this, g.s("id"), g, o.optString("focus", ""))
-                }
+                finished(g, d)
                 cur = null
                 releaseWake()
                 refresh()
             }
             "idle" -> {
+                missedFinal()
                 cur = null
                 releaseWake()
                 val next = d.o("next")
@@ -237,19 +215,44 @@ class LiveService : Service() {
         return false
     }
 
+    /** Game [g] is over, with the result in [result] (a "final" event or the game itself): the final score, once. */
+    private fun finished(g: JSONObject, result: JSONObject) {
+        val e = entry(g.s("id")) ?: return
+        val o = opts()
+        result.o("home")?.let { g.o("home")?.put("score", it.i("score")) }
+        result.o("away")?.let { g.o("away")?.put("score", it.i("score")) }
+        g.put("overtime", result.b("overtime")).put("status", "final")
+        done.add(g.s("id"))
+        GameAlarmReceiver.cancel(this, GameAlarmReceiver.liveId(g.s("id")))
+        if (e.optBoolean("score", false) && o.optBoolean("final", true) && GameAlarmReceiver.markOnce(this, "final:" + keyOf(g)))
+            GameAlarmReceiver.postFinal(this, g.s("id"), g, o.optString("focus", ""))
+    }
+
+    /** The stream moved on from the game being followed without its "final" (the connection was down when it ended): ask how it finished. */
+    private suspend fun missedFinal() {
+        val g = cur ?: return
+        if (g.s("status") != "live" || entry(g.s("id")) == null) return
+        try {
+            val now = Api.v1("games/${g.s("id")}").obj("game")
+            if (now.s("status") == "final" && now.i("season") == g.i("season")) finished(g, now)
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { /* no answer: the result is in the app */ }
+    }
+
     /* ---------------------------------------------------------------- the foreground notification */
 
-    private fun refresh() {
+    private fun refresh() = updateFg(current())
+
+    /** What the foreground notification should say right now. */
+    private fun current(): Notification {
         val g = cur
         val e = entry(g?.s("id"))
         if (g != null && e != null && g.s("status") == "live" && e.optBoolean("score", false) && opts().optBoolean("live", true)) {
             val home = g.obj("home"); val away = g.obj("away")
             val t = NotifyText.live(away.s("abbr"), home.s("abbr"), away.s("nickname"), home.s("nickname"), away.i("score"), home.i("score"),
                 quarter, clock, GameAlarmReceiver.focusAbbr(home, away, opts().optString("focus", "")))
-            updateFg(GameAlarmReceiver.build(this, g.s("id"), GameAlarmReceiver.CHANNEL_LIVE, t[0], t[1], true, Notification.CATEGORY_STATUS))
-        } else if (g != null && e != null) {
-            updateFg(waiting("${g.obj("away").s("abbr")} @ ${g.obj("home").s("abbr")} is on"))
-        } else updateFg(waiting("Waiting for your next game to start"))
+            return GameAlarmReceiver.build(this, g.s("id"), GameAlarmReceiver.CHANNEL_LIVE, t[0], t[1], true, Notification.CATEGORY_STATUS)
+        }
+        return waiting(if (g != null && e != null) "${g.obj("away").s("abbr")} @ ${g.obj("home").s("abbr")} is on" else "Waiting for your next game to start")
     }
 
     private fun waiting(text: String): Notification =

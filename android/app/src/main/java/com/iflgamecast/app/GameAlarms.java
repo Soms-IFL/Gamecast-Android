@@ -129,7 +129,10 @@ final class GameAlarms {
             }
             prefs(c).edit().putString(KEY_LIST, l.toString()).apply();
         } catch (Exception ignored) { }
-        schedule(c, id, label, ms);
+        // already due but not next on air: look again in a minute, not every second
+        long now = System.currentTimeMillis();
+        if (ms - LEAD_MS > now) schedule(c, id, label, ms);
+        else set(c, pending(c, ACTION, id, label, ms), now + 60_000L);
     }
 
     static void schedule(Context c, String id, String label, long ms) {

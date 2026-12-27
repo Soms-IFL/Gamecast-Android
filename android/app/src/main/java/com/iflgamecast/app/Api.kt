@@ -177,9 +177,9 @@ object Api {
         }
     }
 
-    private suspend fun get(url: String, ttl: Long, persist: Boolean): JSONObject {
+    private suspend fun get(url: String, ttl: Long, persist: Boolean, fresh: Boolean = false): JSONObject {
         if (coroutineContext[CacheOnlyContext] != null) return stale(url, persist) ?: throw ApiException(-1, "Not stored yet")
-        if (ttl > 0) cache[url]?.let { if (System.currentTimeMillis() - it.at < ttl) return it.json }
+        if (ttl > 0 && !fresh) cache[url]?.let { if (System.currentTimeMillis() - it.at < ttl) return it.json }
         val job = inflight.computeIfAbsent(url) {
             scope.async(start = CoroutineStart.LAZY) {
                 val text = fetch(url)
@@ -195,10 +195,19 @@ object Api {
         return job.await()
     }
 
-    /** GET /api/v1/{path}. Pass [season] for an archived season (null = current). */
-    suspend fun v1(path: String, season: Int? = null, vararg params: Pair<String, Any?>): JSONObject {
+    /** A game started or ended: forget the remembered answers that depend on results, so the next request for them goes to the server. */
+    fun expireResults() {
+        val api = "$base/api/v1/"
+        cache.keys.removeAll { url ->
+            val path = url.removePrefix(api).substringBefore('?')
+            path == "status" || path == "games" || path == "standings" || path == "leaders" || path == "records" || path.startsWith("games/live") || path.startsWith("teams")
+        }
+    }
+
+    /** GET /api/v1/{path}. Pass [season] for an archived season (null = current) and [fresh] to skip the short-lived memory cache. */
+    suspend fun v1(path: String, season: Int? = null, vararg params: Pair<String, Any?>, fresh: Boolean = false): JSONObject {
         val all = if (season != null) arrayOf<Pair<String, Any?>>("season" to season, *params) else arrayOf(*params)
-        return get("$base/api/v1/$path${query(all)}", ttlFor(path), persistable(path))
+        return get("$base/api/v1/$path${query(all)}", ttlFor(path), persistable(path), fresh)
     }
 
     /** One of the site's own data endpoints (/api/state, /api/history/N). They carry the game seeds the viewer needs. */

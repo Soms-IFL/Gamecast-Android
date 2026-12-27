@@ -5,6 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **Live scores on Home are instant:** the score strip and the live game on Home now follow the server's live stream, so a score, a play, a
+  kickoff or a final shows about when it airs instead of at the next check (up to 4 seconds for plays, 15 for a kickoff). If the stream is
+  down, Home checks every 3 seconds during a game.
+- Home and Scores stop using data while the app is in the background, and catch up at once when you come back.
+
+### Fixed
+- **Finished games on Home** go straight to the results. They used to disappear from the score strip for up to 15 seconds.
+- **Missed final score alerts:** if the connection dropped just as a followed game ended, its final score was never sent.
+- **Live score notification** no longer goes back to "Connecting to the live broadcast…" when you open the app during a game, and the
+  service no longer reconnects non-stop when the server keeps closing the stream, or restarts every second for an overdue game.
+- "1st & 10" no longer shows during the coin toss, kickoffs, extra points and after the final whistle.
+- Conference standings number the clubs within the conference, not by their place in the whole league.
+- Injuries and two-point conversions are labelled once in the play-by-play, and safeties and two-point scores get the scoring colour.
+- A game page keeps updating at live speed after a failed request, and picks up the kickoff sooner.
+- Home keeps its place when a game starts or ends, title chances stay up while they are recalculated, a finished season is no longer
+  called "Playoffs under way", and checking for updates no longer discards one that is ready to install.
+
 ## [1.0.6] - 2026-12-26
 
 ### Fixed

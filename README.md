@@ -77,6 +77,7 @@ android/
     Ui.kt, Theme.kt          shared components and the colour / type / shape system
     Sim.kt, Data.kt          QuickJS bridge, replay and odds loaders
     Api.kt, Models.kt        API client (with caching) and parsers; TeamData.kt builds club pages
+    LiveFeed.kt              the server's live stream, and the feed that keeps Home current
     LiveService.kt, GameAlarms.java, GameAlarmReceiver.java, NotifyText.java, Notifications.kt   game notifications
     Updater.kt, UpdateUi.kt  in-app updates from GitHub releases
   app/src/main/assets/sim/   engine.js (game engine), glue.js (simulate / odds entry points), ENGINE-LICENSE.txt
