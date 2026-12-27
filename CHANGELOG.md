@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-27
+
 ### Changed
 - **Live scores on Home are instant:** the score strip and the live game on Home now follow the server's live stream, so a score, a play, a
   kickoff or a final shows about when it airs instead of at the next check (up to 4 seconds for plays, 15 for a kickoff). If the stream is
