@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+### Added
+- **Home fields:** each club's page shows the field it plays its home games at and the town it's in. Clubs that share a field also show whose
+  it is, and past seasons show the field used that season.
+
 ## [1.0.7] - 2026-12-27
 
 ### Changed

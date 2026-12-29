@@ -47,4 +47,27 @@ class TeamDataTest {
         assertEquals(0, t.a("schedule").length())
         assertTrue(t.isNull("record"))
     }
+
+    private fun homeGame(week: String, name: String, town: String, host: String, playoff: Boolean = false, home: String = "PAR") =
+        """{"id":"g$week","week":"$week","playoff":$playoff,"home":{"id":"$home"},"away":{"id":"ARG"},"venue":{"name":"$name","town":"$town","host":"$host"}}"""
+
+    @Test fun homeFieldIsTheLatestRegularSeasonHomeVenue() {
+        val t = JSONObject("""{"id":"PAR","stadium":{"name":"Olympia Stadium","town":"Dennison"},"schedule":[
+            ${homeGame("2", "Spearhead-Camdyn Field", "Dennison", "DEN")},
+            ${homeGame("12", "Olympia Stadium", "Dennison", "PAR")},
+            ${homeGame("9", "Spearhead-Camdyn Field", "Dennison", "DEN")},
+            ${homeGame("14", "Argyros Stadium", "Argiroupolis", "ARG", home = "ARG")},
+            ${homeGame("P", "Alloy Field", "Miskauga", "MIS", playoff = true)}]}""")
+        assertEquals(HomeField("Olympia Stadium", "Dennison", "PAR"), homeFieldOf(t))
+    }
+
+    @Test fun sharedHomeFieldKeepsItsHost() {
+        val t = JSONObject("""{"id":"MON","stadium":null,"schedule":[${homeGame("1", "Unicellular Stadium", "Greene Hill", "GHB", home = "MON")}]}""")
+        assertEquals(HomeField("Unicellular Stadium", "Greene Hill", "GHB"), homeFieldOf(t))
+    }
+
+    @Test fun homeFieldFallsBackToTheClubsStadium() {
+        assertEquals(HomeField("Alloy Field", "Miskauga", "MIS"), homeFieldOf(JSONObject("""{"id":"MIS","stadium":{"name":"Alloy Field","town":"Miskauga"},"schedule":[]}""")))
+        assertNull(homeFieldOf(JSONObject("""{"id":"MON","stadium":null}""")))
+    }
 }

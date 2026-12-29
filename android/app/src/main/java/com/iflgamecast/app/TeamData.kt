@@ -63,3 +63,21 @@ fun assembleTeam(id: String, list: JSONObject, standings: JSONObject?, games: JS
     out.put("schedule", games?.a("games") ?: JSONArray())
     return out
 }
+
+/** Where a club plays its home games. [host] is the id of the club whose field it is: another club's when the field is shared. */
+data class HomeField(val name: String, val town: String?, val host: String?)
+
+/**
+ * A club's home field, from its /teams/{id} reply. This is the field of its latest regular-season home game rather than the reply's
+ * `stadium`, which is missing for clubs that share a field, ignores clubs that haven't moved into their own yet, and always describes
+ * today, even for an archived season. Playoff games can be at a neutral site, so they don't count. `stadium` is the fallback before a
+ * season has games. Null when neither is known.
+ */
+fun homeFieldOf(t: JSONObject): HomeField? {
+    val id = t.s("id")
+    val latest = t.a("schedule").mapObjs { gameOf(it) }
+        .filter { !it.playoff && it.home.id == id && it.venue?.name != null }
+        .maxByOrNull { it.week.toIntOrNull() ?: 0 }?.venue
+    if (latest?.name != null) return HomeField(latest.name, latest.town, latest.host)
+    return t.o("stadium")?.let { st -> st.sn("name")?.let { HomeField(it, st.sn("town"), id) } }
+}

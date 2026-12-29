@@ -20,7 +20,7 @@ Download the latest APK from [Releases](https://github.com/Soms-IFL/Gamecast-And
   - **League:** standings by division or conference with playoff seeds, the bracket (semifinals and conference title in each conference,
     then the IFL Bowl) and title odds.
   - **Stats:** season leaders and the league record book (each record links to its game and, for single plays, the replay).
-  - **Clubs:** all clubs by conference and division, club pages with roster, injuries and schedule, and retired players with careers.
+  - **Clubs:** all clubs by conference and division, club pages with home field, roster, injuries and schedule, and retired players with careers.
   - **Timeline:** the league's story, from the founding eight to the split, with every IFL Bowl to replay.
   - **Seasons:** browse any archived season; game and replay links remember their season.
 - **Game viewer:** watch the live broadcast in sync, or replay any finished game from any season. The Gamecast game engine

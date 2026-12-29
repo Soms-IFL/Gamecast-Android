@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Stadium
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -414,6 +416,7 @@ fun TeamScreen(id: String) {
         val div = t.o("division")
         val conf = conferenceOfDivision(div?.s("name") ?: "", div?.sn("conference"))
         val size = LocalWinSize.current
+        val field = remember(t) { homeFieldOf(t) }
         val topItems: LazyListScope.() -> Unit = {
             item {
                 Box(Modifier.padding(16.dp)) {
@@ -443,6 +446,7 @@ fun TeamScreen(id: String) {
                                     }
                                 }
                             }
+                            field?.let { HomeFieldRow(it, team.id) }
                         }
                     }
                 }
@@ -499,6 +503,30 @@ fun TeamScreen(id: String) {
             }
         } else CenteredContent(if (size == WinSize.Medium) 720.dp else 760.dp) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) { topItems(); item { tabRow() }; bodyItems() }
+        }
+    }
+}
+
+/** The club's home field, under its ratings. For a shared field it also names the club that owns it. */
+@Composable
+private fun HomeFieldRow(field: HomeField, teamId: String) {
+    val s = LocalSettings.current
+    val hostId = field.host?.takeIf { it != teamId }
+    val host = if (hostId == null) null else {
+        val teams = rememberLoad(hostId, s.season, s.base, staleFirst = true) { Api.v1("teams", s.season).a("teams").mapObjs { teamOf(it) } }
+        (teams.state.value as? Load.Ok)?.v?.firstOrNull { it.id == hostId }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Stadium, null, Modifier.size(24.dp), tint = Color.White.copy(alpha = 0.85f))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("HOME FIELD", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+            Text(field.name, style = MaterialTheme.typography.titleMedium, color = Color.White)
+            val place = listOfNotNull(field.town, host?.let { "Shared with ${it.name}" }).joinToString(" · ")
+            if (place.isNotEmpty()) Text(place, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
         }
     }
 }
